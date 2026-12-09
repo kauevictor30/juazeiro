@@ -1,0 +1,119 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { ArtifactRegistry } from "./artifacts.ts";
+import type { UpgradeGuard } from "./guard.ts";
+import { logger } from "./log.ts";
+import type { Relayer } from "./relayer.ts";
+import type { Store } from "./store.ts";
+
+const log = logger("api");
+
+interface Deps {
+  store: Store;
+  registry: ArtifactRegistry;
+  guard: UpgradeGuard;
+  relayer: Relayer;
+  contract: string;
+  network: string;
+}
+
+export function startApi(port: number, deps: Deps) {
+  const server = createServer((req, res) => {
+    handle(req, res, deps).catch((err) => {
+      log.error("unhandled", { error: err instanceof Error ? err.message : String(err) });
+      send(res, 500, { error: "internal_error" });
+    });
+  });
+  server.listen(port, () => log.info(`listening on http://localhost:${port}`));
+  return server;
+}
+
+async function handle(req: IncomingMessage, res: ServerResponse, d: Deps): Promise<void> {
+  const url = new URL(req.url ?? "/", "http://localhost");
+  const limit = clamp(Number(url.searchParams.get("limit") ?? 20), 1, 200);
+
+  if (req.method === "GET" && url.pathname === "/health") {
+    const g = d.guard.snapshot;
+    const a = d.registry.current;
+    return send(res, 200, {
+      status: g.writable ? "ok" : "degraded",
+      writes: g.writable ? "enabled" : "paused",
+      reads: "enabled",
+      guard: g,
+      contract: { name: d.contract, network: d.network, contractId: a.contractId, wasmHash: a.wasmHash, upgradeStrategy: a.upgradeStrategy },
+      indexer: { latestLedger: Number(d.store.get("indexer.latestLedger") ?? 0) },
+    });
+  }
+
+  if (req.method === "GET" && url.pathname === "/v1/prices") {
+    return send(res, 200, { items: d.store.prices(limit, url.searchParams.get("contractId") ?? undefined) });
+  }
+
+  if (req.method === "GET" && url.pathname === "/v1/prices/latest") {
+    const [item] = d.store.prices(1);
+    return item ? send(res, 200, item) : send(res, 404, { error: "no_prices_indexed_yet" });
+  }
+
+  if (req.method === "GET" && url.pathname === "/v1/lineage") {
+    const counts = d.store.eventCounts();
+    return send(res, 200, {
+      contract: d.contract,
+      network: d.network,
+      members: d.registry.lineage().map((m) => ({ ...m, indexedEvents: counts[m.contractId] ?? 0 })),
+    });
+  }
+
+  if (req.method === "GET" && url.pathname === "/v1/jobs") {
+    return send(res, 200, { items: d.store.recentJobs(limit).map(({ tx_xdr: _omit, ...job }) => job) });
+  }
+
+  // Manual/agent submission. Idempotency-Key semantics: same key + same body → same job;
+  // same key + different body → 409.
+  if (req.method === "POST" && url.pathname === "/v1/rounds") {
+    const key = req.headers["idempotency-key"];
+    if (typeof key !== "string" || !/^[\w:.-]{1,128}$/.test(key)) {
+      return send(res, 400, { error: "missing_or_invalid_idempotency_key" });
+    }
+    let body: { round?: unknown; price?: unknown };
+    try {
+      body = JSON.parse(await readBody(req));
+    } catch {
+      return send(res, 400, { error: "invalid_json" });
+    }
+    const round = Number(body.round);
+    const price = typeof body.price === "string" || typeof body.price === "number" ? String(body.price) : "";
+    if (!Number.isSafeInteger(round) || round <= 0 || !/^[1-9]\d{0,30}$/.test(price)) {
+      return send(res, 400, { error: "round must be a positive integer, price a positive integer string (7 decimals)" });
+    }
+    const { job, created, conflict } = d.relayer.enqueue(`api:${key}`, round, BigInt(price));
+    if (conflict) return send(res, 409, { error: "idempotency_key_reused_with_different_payload", job: strip(job) });
+    return send(res, created ? 202 : 200, { replayed: !created, job: strip(job) });
+  }
+
+  send(res, 404, { error: "not_found" });
+}
+
+function strip<T extends { tx_xdr?: unknown }>(job: T) {
+  const { tx_xdr: _omit, ...rest } = job;
+  return rest;
+}
+
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let data = "";
+    req.on("data", (chunk) => {
+      data += chunk;
+      if (data.length > 10_000) reject(new Error("body too large"));
+    });
+    req.on("end", () => resolve(data));
+    req.on("error", reject);
+  });
+}
+
+function send(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(JSON.stringify(body, (_k, v) => (typeof v === "bigint" ? v.toString() : v), 2));
+}
+
+function clamp(n: number, min: number, max: number): number {
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.trunc(n))) : min;
+}

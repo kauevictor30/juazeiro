@@ -1,0 +1,32 @@
+{
+  "project": "juazeiro",
+  "networks": {
+    "testnet": {
+      "contracts": {
+        "oracle": {
+          "contractId": "CALOIZUTULN4RBAT4MGPMLEHIEKDXLRBB6PHRTOI2NJ7JDXHUIV265OG",
+          "wasmHash": "a1222b1d1c7b891199897be55119b2e0958289dccb4363e89fdce745c725b3ca",
+          "deployedAt": "2026-12-09T13:39:31.518Z",
+          "sourcePath": "./contracts/oracle",
+          "wasmPath": "./contracts/oracle/target/wasm32v1-none/release/oracle.wasm",
+          "dependencies": [],
+          "resolvedDeployArgs": {
+            "admin": "GCD7NLFT3JATASZ56VZW7E43JZHT2SOYQCAJZVR3SQR3LP5SXJTLHFHJ",
+            "relayer": "GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F"
+          },
+          "metadata": {
+            "rustcVersion": "rustc 1.99.0 (b940084d7 2026-09-28)",
+            "caatingaVersion": "3.14.1",
+            "network": "testnet",
+            "timestamp": "2026-12-09T13:39:31.513Z",
+            "checksum": "a1222b1d1c7b891199897be55119b2e0958289dccb4363e89fdce745c725b3ca"
+          }
+        }
+      },
+      "dependencyGraph": {
+        "oracle": []
+      }
+    }
+  },
+  "version": 2
+}

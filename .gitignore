@@ -1,0 +1,8 @@
+node_modules
+.artifacts
+target
+data/
+.env
+.env.*
+!.env.example
+*.db

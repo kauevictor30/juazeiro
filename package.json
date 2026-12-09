@@ -1,0 +1,27 @@
+{
+  "name": "juazeiro",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "ctg build oracle",
+    "deploy": "ctg deploy oracle --network testnet --source ${CAATINGA_SOURCE:-deployer}",
+    "upgrade": "ctg upgrade oracle --network testnet --source ${CAATINGA_SOURCE:-deployer}",
+    "doctor": "ctg doctor --network testnet --source ${CAATINGA_SOURCE:-deployer}",
+    "smoke": "ctg smoke --network testnet --source ${CAATINGA_SOURCE:-deployer}",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc -p .",
+    "test": "cargo test --manifest-path contracts/oracle/Cargo.toml && cargo test --manifest-path contracts/oracle/Cargo.toml --features v2 && tsx --test test/*.test.ts",
+    "flaky-rpc": "tsx scripts/flaky-rpc.ts"
+  },
+  "devDependencies": {
+    "@caatinga/cli": "^3.14.1",
+    "@caatinga/core": "^3.14.1",
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0"
+  }
+}

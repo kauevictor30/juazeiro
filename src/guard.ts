@@ -1,0 +1,90 @@
+import type { ArtifactRegistry } from "./artifacts.ts";
+import { short } from "./artifacts.ts";
+import type { Chain } from "./chain.ts";
+import { logger } from "./log.ts";
+
+const log = logger("guard");
+
+export interface GuardState {
+  writable: boolean;
+  reason: string;
+  contractId?: string;
+  artifactWasmHash?: string;
+  onChainWasmHash?: string;
+  checkedAt?: string;
+}
+
+/**
+ * Upgrade Guard — a fail-closed circuit breaker for writes.
+ *
+ * `ctg upgrade` changes the WASM on-chain first and rewrites caatinga.artifacts.json afterwards.
+ * Between those two moments the contract runs code the service has not been told about.
+ * The guard compares the ledger's WASM hash with the artifact's on every check and before every
+ * write; on any mismatch (or if it cannot tell) writes pause, reads keep working, and writes
+ * resume on their own once artifacts and ledger agree again.
+ */
+export class UpgradeGuard {
+  private state: GuardState = { writable: false, reason: "not checked yet" };
+  private timer: NodeJS.Timeout | undefined;
+
+  constructor(
+    private readonly registry: ArtifactRegistry,
+    private readonly chain: Chain,
+    private readonly signerPublicKey: string
+  ) {}
+
+  get snapshot(): GuardState {
+    return this.state;
+  }
+
+  async check(): Promise<GuardState> {
+    const artifact = this.registry.current;
+    const base = { contractId: artifact.contractId, artifactWasmHash: artifact.wasmHash, checkedAt: new Date().toISOString() };
+
+    const relayer = artifact.resolvedDeployArgs?.relayer;
+    if (relayer !== undefined && relayer !== this.signerPublicKey) {
+      return this.set({ ...base, writable: false, reason: `signer ${short(this.signerPublicKey)} is not the contract relayer ${short(String(relayer))}` });
+    }
+
+    let onChain: string;
+    try {
+      onChain = await this.chain.wasmHash(artifact.contractId);
+    } catch (err) {
+      return this.set({ ...base, writable: false, reason: `cannot verify on-chain WASM (${err instanceof Error ? err.message : err})` });
+    }
+    if (onChain !== artifact.wasmHash) {
+      return this.set({
+        ...base,
+        onChainWasmHash: onChain,
+        writable: false,
+        reason: "on-chain WASM differs from artifacts — upgrade in progress or artifacts out of date",
+      });
+    }
+    return this.set({ ...base, onChainWasmHash: onChain, writable: true, reason: "ledger matches artifacts" });
+  }
+
+  start(intervalMs: number): void {
+    const tick = () => void this.check();
+    tick();
+    this.timer = setInterval(tick, intervalMs);
+  }
+
+  stop(): void {
+    clearInterval(this.timer);
+  }
+
+  private set(next: GuardState): GuardState {
+    const prev = this.state;
+    this.state = next;
+    if (prev.writable !== next.writable || prev.reason !== next.reason) {
+      const fields = {
+        contractId: short(next.contractId),
+        artifacts: short(next.artifactWasmHash),
+        ledger: short(next.onChainWasmHash),
+      };
+      if (next.writable) log.info(`WRITES ENABLED: ${next.reason}`, fields);
+      else log.warn(`WRITES PAUSED: ${next.reason}`, fields);
+    }
+    return next;
+  }
+}

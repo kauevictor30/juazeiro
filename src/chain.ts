@@ -1,0 +1,194 @@
+import {
+  Account,
+  Address,
+  BASE_FEE,
+  Contract,
+  Keypair,
+  TransactionBuilder,
+  nativeToScVal,
+  rpc,
+  scValToNative,
+  xdr,
+  type Transaction,
+} from "@stellar/stellar-sdk";
+
+/**
+ * - retryable:   transport/RPC hiccups, TRY_AGAIN_LATER, timeouts. Safe to retry with backoff.
+ * - stale-round: contract said OracleError::StaleRound (#1) — the round is already on-chain or
+ *                superseded. For an idempotent writer this means "nothing left to do".
+ * - permanent:   anything else from the contract or a malformed request. Retrying cannot help.
+ */
+export type ChainErrorKind = "retryable" | "stale-round" | "permanent";
+
+export class ChainError extends Error {
+  constructor(
+    message: string,
+    readonly kind: ChainErrorKind
+  ) {
+    super(message);
+  }
+}
+
+export function isRetryable(err: unknown): boolean {
+  // Unknown errors from the SDK/fetch layer are transport failures: retry them.
+  return !(err instanceof ChainError) || err.kind === "retryable";
+}
+
+function classifyContractError(message: string): ChainErrorKind {
+  if (/Error\(Contract, #1\)/.test(message)) return "stale-round";
+  if (/Error\(Contract, #\d+\)/.test(message)) return "permanent";
+  return "retryable";
+}
+
+export type TxStatus = "SUCCESS" | "FAILED" | "NOT_FOUND";
+
+export interface PriceEvent {
+  id: string;
+  contractId: string;
+  ledger: number;
+  ledgerClosedAt: string;
+  txHash: string;
+  round: number;
+  price: bigint;
+  /** Only present for v2 events. */
+  emittedAt?: number;
+  payloadVersion: 1 | 2;
+}
+
+export class Chain {
+  readonly server: rpc.Server;
+
+  constructor(
+    readonly rpcUrl: string,
+    readonly networkPassphrase: string
+  ) {
+    this.server = new rpc.Server(rpcUrl, { allowHttp: rpcUrl.startsWith("http://") });
+  }
+
+  /** WASM hash the contract instance is actually running right now (ledger truth). */
+  async wasmHash(contractId: string): Promise<string> {
+    const key = xdr.LedgerKey.contractData(
+      new xdr.LedgerKeyContractData({
+        contract: new Address(contractId).toScAddress(),
+        key: xdr.ScVal.scvLedgerKeyContractInstance(),
+        durability: xdr.ContractDataDurability.persistent,
+      })
+    );
+    const res = await this.server.getLedgerEntries(key);
+    const entry = res.entries[0];
+    if (!entry) throw new ChainError(`contract ${contractId} not found on-chain`, "permanent");
+    const data = entry.val;
+    const val = data.type === "contractData" ? data.contractData.val : undefined;
+    const executable = val?.type === "scvContractInstance" ? val.instance.executable : undefined;
+    if (executable?.type !== "contractExecutableWasm") {
+      throw new ChainError(`contract ${contractId} is not a WASM contract instance`, "permanent");
+    }
+    return executable.wasmHash.toString(); // Hash renders as lowercase hex
+  }
+
+  /** Read-only call via simulation; no fees, no signature. */
+  async read(contractId: string, method: string, sourcePublicKey: string): Promise<unknown> {
+    const tx = new TransactionBuilder(new Account(sourcePublicKey, "0"), {
+      fee: BASE_FEE,
+      networkPassphrase: this.networkPassphrase,
+    })
+      .addOperation(new Contract(contractId).call(method))
+      .setTimeout(30)
+      .build();
+    const sim = await this.server.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(sim)) {
+      throw new ChainError(`${method}: ${sim.error}`, classifyContractError(sim.error));
+    }
+    return sim.result ? scValToNative(sim.result.retval) : undefined;
+  }
+
+  /**
+   * Builds, simulates (fees + footprint) and signs `submit(round, price)`.
+   * Returns the signed tx so the caller can persist its hash BEFORE sending it.
+   */
+  async buildSubmit(contractId: string, signer: Keypair, round: number, price: bigint): Promise<Transaction> {
+    const account = await this.server.getAccount(signer.publicKey());
+    const tx = new TransactionBuilder(account, {
+      fee: BASE_FEE,
+      networkPassphrase: this.networkPassphrase,
+    })
+      .addOperation(
+        new Contract(contractId).call(
+          "submit",
+          nativeToScVal(round, { type: "u64" }),
+          nativeToScVal(price, { type: "i128" })
+        )
+      )
+      .setTimeout(60)
+      .build();
+
+    let prepared: Transaction;
+    try {
+      prepared = await this.server.prepareTransaction(tx);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      throw new ChainError(`simulate submit: ${message}`, classifyContractError(message));
+    }
+    prepared.sign(signer);
+    return prepared;
+  }
+
+  async send(tx: Transaction): Promise<string> {
+    const res = await this.server.sendTransaction(tx);
+    switch (res.status) {
+      case "PENDING":
+      case "DUPLICATE": // already in the mempool: same hash, nothing to do
+        return res.hash;
+      case "TRY_AGAIN_LATER":
+        throw new ChainError("RPC asked to try again later", "retryable");
+      default: {
+        const detail = res.errorResult?.result.type ?? res.status;
+        // txBadSeq / txTooLate are fixed by rebuilding, which the relayer does on retry.
+        const kind: ChainErrorKind = /txBadSeq|txTooLate|txInsufficientFee/.test(detail) ? "retryable" : "permanent";
+        throw new ChainError(`sendTransaction ${res.status}: ${detail}`, kind);
+      }
+    }
+  }
+
+  async status(hash: string): Promise<{ status: TxStatus; ledger?: number }> {
+    const res = await this.server.getTransaction(hash);
+    return { status: res.status as TxStatus, ledger: "ledger" in res ? res.ledger : undefined };
+  }
+
+  async latestLedger(): Promise<number> {
+    return (await this.server.getLatestLedger()).sequence;
+  }
+
+  /** Price events across every contract ID in the lineage, paginated by cursor. */
+  async priceEvents(
+    contractIds: string[],
+    from: { startLedger: number } | { cursor: string }
+  ): Promise<{ events: PriceEvent[]; cursor: string; latestLedger: number }> {
+    const filters = [
+      {
+        type: "contract" as const,
+        contractIds: contractIds.slice(0, 5), // RPC limit per filter
+        topics: [[xdr.ScVal.scvSymbol("price").toXDR("base64"), "*"]],
+      },
+    ];
+    const res = await this.server.getEvents(
+      "cursor" in from ? { filters, cursor: from.cursor, limit: 200 } : { filters, startLedger: from.startLedger, limit: 200 }
+    );
+    const events = res.events.map((e): PriceEvent => {
+      const value = scValToNative(e.value) as bigint | [bigint, bigint];
+      const v2 = Array.isArray(value);
+      return {
+        id: e.id,
+        contractId: e.contractId?.contractId() ?? "",
+        ledger: e.ledger,
+        ledgerClosedAt: e.ledgerClosedAt,
+        txHash: e.txHash,
+        round: Number(scValToNative(e.topic[1]!)),
+        price: v2 ? value[0] : value,
+        emittedAt: v2 ? Number(value[1]) : undefined,
+        payloadVersion: v2 ? 2 : 1,
+      };
+    });
+    return { events, cursor: res.cursor, latestLedger: res.latestLedger };
+  }
+}

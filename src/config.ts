@@ -1,0 +1,30 @@
+import path from "node:path";
+
+function num(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw === "") return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) throw new Error(`${name} must be a number, got "${raw}"`);
+  return value;
+}
+
+/**
+ * Network RPC and passphrase are NOT duplicated here: they are read from caatinga.config.ts
+ * at startup (see main.ts). Only service-level knobs live in the environment.
+ */
+export const config = {
+  projectDir: path.resolve(process.env.JUAZEIRO_PROJECT_DIR ?? process.cwd()),
+  network: process.env.JUAZEIRO_NETWORK ?? "testnet",
+  contract: process.env.JUAZEIRO_CONTRACT ?? "oracle",
+  /** Optional override, e.g. to route traffic through scripts/flaky-rpc.ts. */
+  rpcUrlOverride: process.env.JUAZEIRO_RPC_URL,
+  port: num("PORT", 8790),
+  dbPath: path.resolve(process.env.JUAZEIRO_DB ?? "./data/juazeiro.db"),
+  roundMs: num("JUAZEIRO_ROUND_MS", 15_000),
+  priceSource: (process.env.JUAZEIRO_PRICE_SOURCE ?? "coingecko") as "coingecko" | "mock",
+  guardIntervalMs: num("JUAZEIRO_GUARD_INTERVAL_MS", 3_000),
+  indexerIntervalMs: num("JUAZEIRO_INDEXER_INTERVAL_MS", 5_000),
+  backfillLedgers: num("JUAZEIRO_BACKFILL_LEDGERS", 2_000),
+  /** Failure injection for the demo: exit right after the tx hash is persisted, before send. */
+  faultCrashAfterSign: process.env.JUAZEIRO_FAULT_CRASH_AFTER_SIGN === "1",
+};
