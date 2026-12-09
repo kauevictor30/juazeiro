@@ -143,7 +143,7 @@ Source of truth: [`caatinga.artifacts.json`](caatinga.artifacts.json). `ctg doct
 - [API.md](docs/API.md): HTTP endpoint reference
 - [SECURITY.md](docs/SECURITY.md): key management
 - [FRICTION_LOG.md](docs/FRICTION_LOG.md): Caatinga friction log + usage metrics
-- [DEMO.md](docs/DEMO.md): video script (pt-BR)
+- [DEMO.md](docs/DEMO.md): video script
 
 ## License
 

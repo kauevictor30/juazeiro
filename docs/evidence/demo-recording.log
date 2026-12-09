@@ -175,7 +175,7 @@
 [A] 16:01:31 info  [relayer] queued round:179683209 {"price":"2995358"}
 [A] 16:01:32 info  [relayer] round:179683208 signed + persisted (write-ahead) {"tx":"650707…6706","contractId":"CDIW43…HIVE"}
 [A] 16:01:32 error [relayer] FAULT INJECTION: crashing after persisting tx hash, before sending it
-[A] (processo morreu, exit 1)
+[A] (process died, exit 1)
 [A] $ JUAZEIRO_SIGNER_IDENTITY=backend-server JUAZEIRO_PRICE_SOURCE=mock JUAZEIRO_ROUND_MS=10000 npm start
 [A] 16:01:36 info  [artifacts] loaded {"contract":"oracle","contractId":"CDIW43FYNCYOIY4RLWACG77WSIPEUSOGUKPLXX4GM7QOCP3SQIF5HIVE","wasmHash":"5cce7f52123159bcc2d8d0113f7d0267b87a2d1c62e4a7c8feecfead08ed2aa5"}
 [A] 16:01:36 info  [juazeiro] starting {"network":"testnet","rpc":"https://soroban-testnet.stellar.org","contract":"oracle","signer":"GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F","priceSource":"mock:random-walk","roundMs":10000}
