@@ -78,7 +78,7 @@ e o próprio contrato, que rejeita rodada repetida. Um crash nunca gera transaç
 
 ### 2:45 – 3:00 · Fechamento
 **Tela:** `docs/FRICTION_LOG.md` rolando rápido.
-**Fala:** "Encontrei oito atritos, e o principal é que a versão do SDK que o Caatinga considera testada não lê a testnet atual. Está tudo no friction log. Repositório no link."
+**Fala:** "Encontrei nove atritos, e o principal é que a versão do SDK que o Caatinga considera testada não lê a testnet atual. Está tudo no friction log. Repositório no link."
 
 ## Dicas de gravação
 

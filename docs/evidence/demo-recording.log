@@ -1,0 +1,194 @@
+[C] $ jq '.networks.testnet.contracts.oracle | {contractId, wasmHash}' caatinga.artifacts.json
+[C] {
+[C]   "contractId": "CA2HF5F33VULOLVIKQSZJD5IUYWODZHRDZ6GB4WUZZCFKLFYU3QM6DNJ",
+[C]   "wasmHash": "a1222b1d1c7b891199897be55119b2e0958289dccb4363e89fdce745c725b3ca"
+[C] }
+[A] $ JUAZEIRO_SIGNER_IDENTITY=backend-server JUAZEIRO_PRICE_SOURCE=mock JUAZEIRO_ROUND_MS=10000 npm start
+[A] 15:59:49 info  [artifacts] loaded {"contract":"oracle","contractId":"CA2HF5F33VULOLVIKQSZJD5IUYWODZHRDZ6GB4WUZZCFKLFYU3QM6DNJ","wasmHash":"a1222b1d1c7b891199897be55119b2e0958289dccb4363e89fdce745c725b3ca"}
+[A] 15:59:49 info  [juazeiro] starting {"network":"testnet","rpc":"https://soroban-testnet.stellar.org","contract":"oracle","signer":"GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F","priceSource":"mock:random-walk","roundMs":10000}
+[A] 15:59:50 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CA2HF5…6DNJ","artifacts":"a1222b…b3ca","ledger":"a1222b…b3ca"}
+[A] 15:59:50 info  [indexer] following lineage of 4 contract id(s) {"ids":["CA2HF5…6DNJ","CDH7AO…WADE","CD5UUK…SQMQ","CALOIZ…65OG"]}
+[A] 15:59:50 info  [api] listening on http://localhost:8790
+[A] 15:59:51 info  [indexer] indexed 35 new price event(s) {"lastRound":179682454,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+[A] 15:59:51 info  [relayer] queued round:179683199 {"price":"3027266"}
+[A] 15:59:52 info  [relayer] round:179683199 signed + persisted (write-ahead) {"tx":"58dc64…e1f0","contractId":"CA2HF5…6DNJ"}
+[A] 15:59:56 info  [indexer] indexed 1 new price event(s) {"lastRound":179683199,"contractId":"CA2HF5…6DNJ","payloadVersion":1}
+[A] 15:59:56 info  [relayer] round:179683199 confirmed {"tx":"58dc64…e1f0","ledger":6161669}
+[A] 16:00:00 info  [relayer] queued round:179683200 {"price":"3046462"}
+[A] 16:00:02 info  [relayer] round:179683200 signed + persisted (write-ahead) {"tx":"f4833f…e024","contractId":"CA2HF5…6DNJ"}
+[A] 16:00:05 info  [relayer] round:179683200 confirmed {"tx":"f4833f…e024","ledger":6161671}
+[B] # caatinga.config.ts → buildFeatures: ["--features", "v2"]
+[B] $ npx ctg build oracle
+[A] 16:00:06 info  [indexer] indexed 1 new price event(s) {"lastRound":179683200,"contractId":"CA2HF5…6DNJ","payloadVersion":1}
+[B] ✔ Contract built: oracle
+[B] ℹ   WASM: ./contracts/oracle/target/wasm32v1-none/release/oracle.wasm
+[B] $ npx ctg upgrade oracle --network testnet --source deployer
+[A] 16:00:10 info  [relayer] queued round:179683201 {"price":"3044726"}
+[A] 16:00:11 info  [relayer] round:179683201 signed + persisted (write-ahead) {"tx":"0b2218…0eaf","contractId":"CA2HF5…6DNJ"}
+[B] ℹ Network: testnet (flag)
+[A] 16:00:16 info  [indexer] indexed 1 new price event(s) {"lastRound":179683201,"contractId":"CA2HF5…6DNJ","payloadVersion":1}
+[A] 16:00:16 info  [relayer] round:179683201 confirmed {"tx":"0b2218…0eaf","ledger":6161673}
+[A] 16:00:20 info  [relayer] queued round:179683202 {"price":"3044535"}
+[A] 16:00:21 warn  [guard] WRITES PAUSED: on-chain WASM differs from artifacts — upgrade in progress or artifacts out of date {"contractId":"CA2HF5…6DNJ","artifacts":"a1222b…b3ca","ledger":"5cce7f…2aa5"}
+[B] ✔ Upgrade complete
+[B] ℹ Contract: oracle
+[B] ℹ Contract ID: CA2HF5F33VULOLVIKQSZJD5IUYWODZHRDZ6GB4WUZZCFKLFYU3QM6DNJ
+[B] ℹ WASM hash: 5cce7f52123159bcc2d8d0113f7d0267b87a2d1c62e4a7c8feecfead08ed2aa5
+[B] ℹ Artifacts updated: /home/kauevictor30/caatinga_bouties/juazeiro/caatinga.artifacts.json
+[A] 16:00:22 warn  [artifacts] artifact changed — hot-swapping without restart {"contractId":"CA2HF5…6DNJ -> CA2HF5…6DNJ","wasmHash":"a1222b…b3ca -> 5cce7f…2aa5","upgradeStrategy":"in-place"}
+[A] 16:00:22 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CA2HF5…6DNJ","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+[A] 16:00:23 info  [relayer] round:179683202 signed + persisted (write-ahead) {"tx":"938c23…d45d","contractId":"CA2HF5…6DNJ"}
+[A] 16:00:26 info  [indexer] indexed 1 new price event(s) {"lastRound":179683202,"contractId":"CA2HF5…6DNJ","payloadVersion":2}
+[A] 16:00:26 info  [relayer] round:179683202 confirmed {"tx":"938c23…d45d","ledger":6161675}
+[C] $ curl -s localhost:8790/v1/prices/latest | jq '{round, price, payload_version, contract_id}'
+[C] {
+[C]   "round": 179683202,
+[C]   "price": "3044535",
+[C]   "payload_version": 2,
+[C]   "contract_id": "CA2HF5F33VULOLVIKQSZJD5IUYWODZHRDZ6GB4WUZZCFKLFYU3QM6DNJ"
+[C] }
+[B] $ npx ctg deploy oracle --network testnet --source deployer --upgrade
+[B] ℹ Network: testnet (flag)
+[A] 16:00:30 info  [relayer] queued round:179683203 {"price":"3068351"}
+[A] 16:00:31 info  [relayer] round:179683203 signed + persisted (write-ahead) {"tx":"c60fc7…6f11","contractId":"CA2HF5…6DNJ"}
+[A] 16:00:36 info  [indexer] indexed 1 new price event(s) {"lastRound":179683203,"contractId":"CA2HF5…6DNJ","payloadVersion":2}
+[A] 16:00:36 info  [relayer] round:179683203 confirmed {"tx":"c60fc7…6f11","ledger":6161677}
+[B] ✔ Deploy complete
+[B] ℹ [deployed] oracle
+[B] ℹ   Contract ID: CDIW43FYNCYOIY4RLWACG77WSIPEUSOGUKPLXX4GM7QOCP3SQIF5HIVE
+[B] ℹ Artifacts updated: caatinga.artifacts.json
+[B] ℹ Bindings skipped (no frontend configured).
+[A] 16:00:37 warn  [artifacts] artifact changed — hot-swapping without restart {"contractId":"CA2HF5…6DNJ -> CDIW43…HIVE","wasmHash":"5cce7f…2aa5 -> 5cce7f…2aa5","upgradeStrategy":"redeploy"}
+[A] 16:00:40 info  [indexer] following lineage of 5 contract id(s) {"ids":["CDIW43…HIVE","CA2HF5…6DNJ","CDH7AO…WADE","CD5UUK…SQMQ","CALOIZ…65OG"]}
+[A] 16:00:40 info  [relayer] queued round:179683204 {"price":"3087275"}
+[A] 16:00:41 info  [relayer] round:179683204 signed + persisted (write-ahead) {"tx":"2213ef…5737","contractId":"CDIW43…HIVE"}
+[A] 16:00:46 info  [indexer] indexed 1 new price event(s) {"lastRound":179683204,"contractId":"CDIW43…HIVE","payloadVersion":2}
+[A] 16:00:46 info  [relayer] round:179683204 confirmed {"tx":"2213ef…5737","ledger":6161679}
+[C] $ curl -s localhost:8790/v1/lineage | jq -c '.members[] | {id: .contractId[0:8], upgradeType, current, indexedEvents}'
+[C] {"id":"CDIW43FY","upgradeType":"redeploy","current":true,"indexedEvents":1}
+[C] {"id":"CA2HF5F3","upgradeType":"new-contract","current":false,"indexedEvents":5}
+[C] {"id":"CA2HF5F3","upgradeType":"in-place","current":false,"indexedEvents":5}
+[C] {"id":"CDH7AOMQ","upgradeType":"new-contract","current":false,"indexedEvents":0}
+[C] {"id":"CD5UUKQ3","upgradeType":"new-contract","current":false,"indexedEvents":17}
+[C] {"id":"CALOIZUT","upgradeType":"new-contract","current":false,"indexedEvents":18}
+[C] {"id":"CALOIZUT","upgradeType":"in-place","current":false,"indexedEvents":18}
+[A] 16:00:47 info  [juazeiro] SIGINT received, shutting down
+[B] $ npm run flaky-rpc
+[A] $ JUAZEIRO_RPC_URL=http://localhost:8799 ... npm start
+[B] [flaky-rpc] proxying https://soroban-testnet.stellar.org on http://localhost:8799 (failRate=0)
+[A] 16:00:53 info  [artifacts] loaded {"contract":"oracle","contractId":"CDIW43FYNCYOIY4RLWACG77WSIPEUSOGUKPLXX4GM7QOCP3SQIF5HIVE","wasmHash":"5cce7f52123159bcc2d8d0113f7d0267b87a2d1c62e4a7c8feecfead08ed2aa5"}
+[A] 16:00:53 info  [juazeiro] starting {"network":"testnet","rpc":"http://localhost:8799","contract":"oracle","signer":"GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F","priceSource":"mock:random-walk","roundMs":10000}
+[A] 16:00:54 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CDIW43…HIVE","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+[A] 16:00:54 info  [indexer] following lineage of 5 contract id(s) {"ids":["CDIW43…HIVE","CA2HF5…6DNJ","CDH7AO…WADE","CD5UUK…SQMQ","CALOIZ…65OG"]}
+[A] 16:00:54 info  [api] listening on http://localhost:8790
+[A] 16:00:55 info  [relayer] queued round:179683205 {"price":"3027384"}
+[A] 16:00:56 info  [relayer] round:179683205 signed + persisted (write-ahead) {"tx":"9d239d…2dc7","contractId":"CDIW43…HIVE"}
+[A] 16:01:01 info  [relayer] round:179683205 confirmed {"tx":"9d239d…2dc7","ledger":6161682}
+[C] $ curl -s 'localhost:8799/__flaky?rate=0.5'
+[B] [flaky-rpc] failRate=0.5
+[C] failRate=0.5
+[A] 16:01:02 info  [relayer] queued round:179683206 {"price":"3032817"}
+[B] [flaky-rpc] ✗ injected 503 for simulateTransaction
+[A] 16:01:03 warn  [relayer] round:179683206 simulate retry 1 in 392ms {"error":"simulate submit: Request failed with status code 503"}
+[A] 16:01:03 info  [relayer] round:179683206 signed + persisted (write-ahead) {"tx":"fbc401…8899","contractId":"CDIW43…HIVE"}
+[B] [flaky-rpc] ✗ injected 503 for sendTransaction
+[A] 16:01:03 warn  [relayer] round:179683206 send retry 1 in 323ms {"error":"Request failed with status code 503"}
+[B] [flaky-rpc] ✗ injected 503 for sendTransaction
+[A] 16:01:04 warn  [relayer] round:179683206 send retry 2 in 631ms {"error":"Request failed with status code 503"}
+[A] 16:01:04 info  [indexer] indexed 1 new price event(s) {"lastRound":179683205,"contractId":"CDIW43…HIVE","payloadVersion":2}
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getTransaction
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[A] 16:01:06 warn  [guard] WRITES PAUSED: cannot verify on-chain WASM (Request failed with status code 503) {"contractId":"CDIW43…HIVE","artifacts":"5cce7f…2aa5","ledger":"∅"}
+[A] 16:01:07 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CDIW43…HIVE","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+[B] [flaky-rpc] ✗ injected 503 for getTransaction
+[B] [flaky-rpc] ✗ injected 503 for getTransaction
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[A] 16:01:11 info  [relayer] round:179683206 confirmed {"tx":"fbc401…8899","ledger":6161684}
+[C] $ curl -s localhost:8799/__down
+[B] [flaky-rpc] failRate=1
+[C] failRate=1
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[A] 16:01:12 info  [relayer] queued round:179683207 {"price":"3021102"}
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[A] 16:01:12 warn  [guard] WRITES PAUSED: cannot verify on-chain WASM (Request failed with status code 503) {"contractId":"CDIW43…HIVE","artifacts":"5cce7f…2aa5","ledger":"∅"}
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getEvents
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getEvents
+[C] $ curl -s localhost:8790/health | jq '{status, writes, reads, reason: .guard.reason}'
+[B] [flaky-rpc] ✗ injected 503 for getEvents
+[C] {
+[C]   "status": "degraded",
+[C]   "writes": "paused",
+[C]   "reads": "enabled",
+[C]   "reason": "cannot verify on-chain WASM (Request failed with status code 503)"
+[C] }
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getEvents
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getEvents
+[A] 16:01:19 warn  [indexer] indexer pass failed, will retry {"error":"Request failed with status code 503"}
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[A] 16:01:20 info  [relayer] queued round:179683208 {"price":"2998255"}
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[B] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[C] $ curl -s localhost:8799/__up
+[B] [flaky-rpc] failRate=0
+[C] failRate=0
+[A] 16:01:21 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CDIW43…HIVE","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+[A] 16:01:23 info  [relayer] round:179683207 signed + persisted (write-ahead) {"tx":"09b662…5c78","contractId":"CDIW43…HIVE"}
+[A] 16:01:24 info  [indexer] indexed 1 new price event(s) {"lastRound":179683206,"contractId":"CDIW43…HIVE","payloadVersion":2}
+[A] 16:01:25 info  [relayer] round:179683207 confirmed {"tx":"09b662…5c78","ledger":6161687}
+[A] 16:01:25 info  [juazeiro] SIGINT received, shutting down
+[A] $ JUAZEIRO_FAULT_CRASH_AFTER_SIGN=1 ... npm start
+[A] 16:01:29 info  [artifacts] loaded {"contract":"oracle","contractId":"CDIW43FYNCYOIY4RLWACG77WSIPEUSOGUKPLXX4GM7QOCP3SQIF5HIVE","wasmHash":"5cce7f52123159bcc2d8d0113f7d0267b87a2d1c62e4a7c8feecfead08ed2aa5"}
+[A] 16:01:29 info  [juazeiro] starting {"network":"testnet","rpc":"https://soroban-testnet.stellar.org","contract":"oracle","signer":"GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F","priceSource":"mock:random-walk","roundMs":10000}
+[A] 16:01:30 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CDIW43…HIVE","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+[A] 16:01:30 info  [indexer] following lineage of 5 contract id(s) {"ids":["CDIW43…HIVE","CA2HF5…6DNJ","CDH7AO…WADE","CD5UUK…SQMQ","CALOIZ…65OG"]}
+[A] 16:01:30 warn  [relayer] recovering 1 unfinished job(s) from a previous run {"jobs":["round:179683208:queued"]}
+[A] 16:01:30 info  [api] listening on http://localhost:8790
+[A] 16:01:31 info  [indexer] indexed 1 new price event(s) {"lastRound":179683207,"contractId":"CDIW43…HIVE","payloadVersion":2}
+[A] 16:01:31 info  [relayer] queued round:179683209 {"price":"2995358"}
+[A] 16:01:32 info  [relayer] round:179683208 signed + persisted (write-ahead) {"tx":"650707…6706","contractId":"CDIW43…HIVE"}
+[A] 16:01:32 error [relayer] FAULT INJECTION: crashing after persisting tx hash, before sending it
+[A] (processo morreu, exit 1)
+[A] $ JUAZEIRO_SIGNER_IDENTITY=backend-server JUAZEIRO_PRICE_SOURCE=mock JUAZEIRO_ROUND_MS=10000 npm start
+[A] 16:01:36 info  [artifacts] loaded {"contract":"oracle","contractId":"CDIW43FYNCYOIY4RLWACG77WSIPEUSOGUKPLXX4GM7QOCP3SQIF5HIVE","wasmHash":"5cce7f52123159bcc2d8d0113f7d0267b87a2d1c62e4a7c8feecfead08ed2aa5"}
+[A] 16:01:36 info  [juazeiro] starting {"network":"testnet","rpc":"https://soroban-testnet.stellar.org","contract":"oracle","signer":"GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F","priceSource":"mock:random-walk","roundMs":10000}
+[A] 16:01:37 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CDIW43…HIVE","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+[A] 16:01:37 info  [indexer] following lineage of 5 contract id(s) {"ids":["CDIW43…HIVE","CA2HF5…6DNJ","CDH7AO…WADE","CD5UUK…SQMQ","CALOIZ…65OG"]}
+[A] 16:01:37 warn  [relayer] recovering 2 unfinished job(s) from a previous run {"jobs":["round:179683208:signed@650707…6706","round:179683209:queued"]}
+[A] 16:01:37 info  [api] listening on http://localhost:8790
+[A] 16:01:38 warn  [relayer] round:179683208 tx 650707…6706 not seen on-chain — resending the SAME envelope
+[A] 16:01:42 info  [indexer] indexed 1 new price event(s) {"lastRound":179683208,"contractId":"CDIW43…HIVE","payloadVersion":2}
+[A] 16:01:42 info  [relayer] round:179683208 confirmed {"tx":"650707…6706","ledger":6161690}
+[C] $ curl -s 'localhost:8790/v1/jobs?limit=3' | jq -c '.items[] | {key: .idem_key, status, tx: .tx_hash[0:10]}'
+[C] {"key":"round:179683209","status":"queued","tx":null}
+[C] {"key":"round:179683208","status":"confirmed","tx":"6507071941"}
+[C] {"key":"round:179683207","status":"confirmed","tx":"09b6622b20"}
+[A] 16:01:43 info  [relayer] round:179683209 signed + persisted (write-ahead) {"tx":"c35d95…c920","contractId":"CDIW43…HIVE"}
+[A] 16:01:44 info  [juazeiro] SIGINT received, shutting down
