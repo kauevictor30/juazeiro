@@ -4,9 +4,9 @@
     "testnet": {
       "contracts": {
         "oracle": {
-          "contractId": "CALOIZUTULN4RBAT4MGPMLEHIEKDXLRBB6PHRTOI2NJ7JDXHUIV265OG",
+          "contractId": "CD5UUKQ3ACNEVAUA2CV42QHBEHSXF6CRRK6PUFXOO4EGEA25Q44GSQMQ",
           "wasmHash": "5cce7f52123159bcc2d8d0113f7d0267b87a2d1c62e4a7c8feecfead08ed2aa5",
-          "deployedAt": "2026-12-09T13:49:57.269Z",
+          "deployedAt": "2026-12-09T13:51:16.285Z",
           "sourcePath": "./contracts/oracle",
           "wasmPath": "./contracts/oracle/target/wasm32v1-none/release/oracle.wasm",
           "dependencies": [],
@@ -29,15 +29,31 @@
                 "timestamp": "2026-12-09T13:39:31.513Z",
                 "checksum": "a1222b1d1c7b891199897be55119b2e0958289dccb4363e89fdce745c725b3ca"
               }
+            },
+            {
+              "contractId": "CALOIZUTULN4RBAT4MGPMLEHIEKDXLRBB6PHRTOI2NJ7JDXHUIV265OG",
+              "wasmHash": "5cce7f52123159bcc2d8d0113f7d0267b87a2d1c62e4a7c8feecfead08ed2aa5",
+              "deployedAt": "2026-12-09T13:49:57.269Z",
+              "supersededAt": "2026-12-09T13:51:16.286Z",
+              "reason": "upgrade",
+              "upgradeType": "new-contract",
+              "metadata": {
+                "gitCommit": "219ade4d3b86f32448f7fbc7e2921c9b234e728a",
+                "rustcVersion": "rustc 1.99.0 (b940084d7 2026-09-28)",
+                "caatingaVersion": "3.14.1",
+                "network": "testnet",
+                "timestamp": "2026-12-09T13:49:57.268Z",
+                "checksum": "5cce7f52123159bcc2d8d0113f7d0267b87a2d1c62e4a7c8feecfead08ed2aa5"
+              }
             }
           ],
-          "upgradeStrategy": "in-place",
+          "upgradeStrategy": "redeploy",
           "metadata": {
-            "gitCommit": "219ade4d3b86f32448f7fbc7e2921c9b234e728a",
+            "gitCommit": "202b4b0de5d9f693b9a43f1b16aea1fe6eb9d839",
             "rustcVersion": "rustc 1.99.0 (b940084d7 2026-09-28)",
             "caatingaVersion": "3.14.1",
             "network": "testnet",
-            "timestamp": "2026-12-09T13:49:57.268Z",
+            "timestamp": "2026-12-09T13:51:16.274Z",
             "checksum": "5cce7f52123159bcc2d8d0113f7d0267b87a2d1c62e4a7c8feecfead08ed2aa5"
           }
         }
