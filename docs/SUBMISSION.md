@@ -17,7 +17,7 @@ Latam Caatinga Bounties: **Backend, Automation & Agents**. Each requirement is m
 
 | Deliverable | Where |
 | --- | --- |
-| Public GitHub repository | *(add link)* |
+| Public GitHub repository | https://github.com/kauevictor30/juazeiro |
 | Backend startup instructions | [README.md](../README.md#quick-start) |
 | Contract deployment configuration and artifacts | [`caatinga.config.ts`](../caatinga.config.ts) · [`caatinga.artifacts.json`](../caatinga.artifacts.json) · [`contracts/oracle`](../contracts/oracle/src/lib.rs) |
 | Upgrade while the service is running | [`evidence/upgrade-while-running.log`](evidence/upgrade-while-running.log) + video |
@@ -37,6 +37,6 @@ Latam Caatinga Bounties: **Backend, Automation & Agents**. Each requirement is m
 
 ## Before submitting
 
-- [ ] Push to a public GitHub repo and fill in the link above
+- [x] Push to a public GitHub repo and fill in the link above
 - [ ] Upload the video and fill in the link above
 - [ ] Submit both links on GrantFox

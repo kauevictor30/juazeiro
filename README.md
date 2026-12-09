@@ -31,7 +31,7 @@ Retries use exponential backoff with jitter and only apply to errors classified 
 Requirements: Node 22+, Rust 1.91.1+ with `wasm32v1-none`, Stellar CLI ≥ 23 (tested with 27.1.0).
 
 ```bash
-git clone <this repo> && cd juazeiro
+git clone https://github.com/kauevictor30/juazeiro && cd juazeiro
 npm install
 npm test                                   # contract (v1 + v2) + service unit tests
 
