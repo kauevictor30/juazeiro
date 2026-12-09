@@ -2,6 +2,7 @@ import type { ArtifactRegistry } from "./artifacts.ts";
 import { short } from "./artifacts.ts";
 import type { Chain } from "./chain.ts";
 import { logger } from "./log.ts";
+import { withRetry } from "./retry.ts";
 
 const log = logger("guard");
 
@@ -48,7 +49,8 @@ export class UpgradeGuard {
 
     let onChain: string;
     try {
-      onChain = await this.chain.wasmHash(artifact.contractId);
+      // A few quick retries so a single RPC blip does not flap writes off and on.
+      onChain = await withRetry(() => this.chain.wasmHash(artifact.contractId), { attempts: 3, baseMs: 250 });
     } catch (err) {
       return this.set({ ...base, writable: false, reason: `cannot verify on-chain WASM (${err instanceof Error ? err.message : err})` });
     }

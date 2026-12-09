@@ -1,0 +1,47 @@
+=== RUN 1: crash injected after persisting signed tx
+13:54:56 info  [artifacts] loaded {"contract":"oracle","contractId":"CD5UUKQ3ACNEVAUA2CV42QHBEHSXF6CRRK6PUFXOO4EGEA25Q44GSQMQ","wasmHash":"5cce7f52123159bcc2d8d0113f7d0267b87a2d1c62e4a7c8feecfead08ed2aa5"}
+13:54:56 info  [juazeiro] starting {"network":"testnet","rpc":"https://soroban-testnet.stellar.org","contract":"oracle","signer":"GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F","priceSource":"mock:random-walk","roundMs":10000}
+13:54:57 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CD5UUK…SQMQ","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+13:54:57 info  [indexer] following lineage of 2 contract id(s) {"ids":["CD5UUK…SQMQ","CALOIZ…65OG"]}
+13:54:57 info  [api] listening on http://localhost:8790
+13:54:58 info  [relayer] queued round:179682449 {"price":"2985232"}
+13:54:58 info  [indexer] indexed 29 new price event(s) {"lastRound":179682443,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+13:54:58 info  [relayer] round:179682449 signed + persisted (write-ahead) {"tx":"5da004…d17e","contractId":"CD5UUK…SQMQ"}
+13:54:58 error [relayer] FAULT INJECTION: crashing after persisting tx hash, before sending it
+=== process exited with code 1
+=== RUN 2: normal restart
+13:55:03 info  [artifacts] loaded {"contract":"oracle","contractId":"CD5UUKQ3ACNEVAUA2CV42QHBEHSXF6CRRK6PUFXOO4EGEA25Q44GSQMQ","wasmHash":"5cce7f52123159bcc2d8d0113f7d0267b87a2d1c62e4a7c8feecfead08ed2aa5"}
+13:55:03 info  [juazeiro] starting {"network":"testnet","rpc":"https://soroban-testnet.stellar.org","contract":"oracle","signer":"GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F","priceSource":"mock:random-walk","roundMs":10000}
+13:55:04 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CD5UUK…SQMQ","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+13:55:04 info  [indexer] following lineage of 2 contract id(s) {"ids":["CD5UUK…SQMQ","CALOIZ…65OG"]}
+13:55:04 warn  [relayer] recovering 1 unfinished job(s) from a previous run {"jobs":["round:179682449:signed@5da004…d17e"]}
+13:55:04 info  [api] listening on http://localhost:8790
+13:55:05 info  [relayer] queued round:179682450 {"price":"2985574"}
+13:55:05 warn  [relayer] round:179682449 tx 5da004…d17e not seen on-chain — resending the SAME envelope
+=== API idempotency
+13:55:11 info  [relayer] queued api:demo-1 {"price":"3000000"}
+POST #1 same key+body -> 202
+POST #2 same key+body -> 200
+  "error": "idempotency_key_reused_with_different_payload",
+    "last_error": null,
+POST #3 same key, different body -> 409
+POST no key -> 400
+13:55:11 info  [relayer] round:179682449 confirmed {"tx":"5da004…d17e","ledger":6160172}
+13:55:12 info  [relayer] round:179682450 signed + persisted (write-ahead) {"tx":"c18571…c5e1","contractId":"CD5UUK…SQMQ"}
+13:55:14 info  [indexer] indexed 1 new price event(s) {"lastRound":179682449,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+13:55:16 info  [relayer] round:179682450 confirmed {"tx":"c18571…c5e1","ledger":6160173}
+13:55:16 info  [relayer] queued round:179682451 {"price":"2983619"}
+13:55:17 info  [relayer] api:demo-1 already on-chain (contract rejected replay) — marked done
+13:55:18 info  [relayer] round:179682451 signed + persisted (write-ahead) {"tx":"5c912a…a4d7","contractId":"CD5UUK…SQMQ"}
+13:55:19 info  [indexer] indexed 1 new price event(s) {"lastRound":179682450,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+13:55:22 info  [relayer] round:179682451 confirmed {"tx":"5c912a…a4d7","ledger":6160174}
+13:55:22 info  [relayer] queued round:179682452 {"price":"3008471"}
+13:55:23 info  [relayer] round:179682452 signed + persisted (write-ahead) {"tx":"1a7e1a…8e42","contractId":"CD5UUK…SQMQ"}
+13:55:24 info  [indexer] indexed 1 new price event(s) {"lastRound":179682451,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+13:55:27 info  [relayer] round:179682452 confirmed {"tx":"1a7e1a…8e42","ledger":6160175}
+13:55:29 info  [indexer] indexed 1 new price event(s) {"lastRound":179682452,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+13:55:30 info  [relayer] queued round:179682453 {"price":"3028936"}
+13:55:31 info  [relayer] round:179682453 signed + persisted (write-ahead) {"tx":"a54984…32f6","contractId":"CD5UUK…SQMQ"}
+13:55:36 info  [relayer] round:179682453 confirmed {"tx":"a54984…32f6","ledger":6160177}
+13:55:40 info  [indexer] indexed 1 new price event(s) {"lastRound":179682453,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+13:55:40 info  [relayer] queued round:179682454 {"price":"3010599"}

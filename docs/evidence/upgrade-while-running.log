@@ -1,0 +1,84 @@
+13:48:44 info  [artifacts] loaded {"contract":"oracle","contractId":"CALOIZUTULN4RBAT4MGPMLEHIEKDXLRBB6PHRTOI2NJ7JDXHUIV265OG","wasmHash":"a1222b1d1c7b891199897be55119b2e0958289dccb4363e89fdce745c725b3ca"}
+13:48:44 info  [juazeiro] starting {"network":"testnet","rpc":"https://soroban-testnet.stellar.org","contract":"oracle","signer":"GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F","priceSource":"coingecko:stellar/usd","roundMs":10000}
+13:48:45 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CALOIZ…65OG","artifacts":"a1222b…b3ca","ledger":"a1222b…b3ca"}
+13:48:45 info  [indexer] following lineage of 1 contract id(s) {"ids":["CALOIZ…65OG"]}
+13:48:45 info  [api] listening on http://localhost:8790
+13:48:46 info  [indexer] indexed 8 new price event(s) {"lastRound":179682409,"contractId":"CALOIZ…65OG","payloadVersion":1}
+13:48:46 info  [relayer] queued round:179682412 {"price":"1238780"}
+13:48:48 info  [relayer] round:179682412 signed + persisted (write-ahead) {"tx":"59e7c5…957d","contractId":"CALOIZ…65OG"}
+13:48:51 info  [relayer] round:179682412 confirmed {"tx":"59e7c5…957d","ledger":6160096}
+13:48:52 info  [relayer] queued round:179682413 {"price":"1238780"}
+13:48:53 info  [relayer] round:179682413 signed + persisted (write-ahead) {"tx":"c37f52…fae8","contractId":"CALOIZ…65OG"}
+13:48:55 info  [indexer] indexed 1 new price event(s) {"lastRound":179682412,"contractId":"CALOIZ…65OG","payloadVersion":1}
+13:48:57 info  [relayer] round:179682413 confirmed {"tx":"c37f52…fae8","ledger":6160097}
+13:49:00 info  [indexer] indexed 1 new price event(s) {"lastRound":179682413,"contractId":"CALOIZ…65OG","payloadVersion":1}
+13:49:00 info  [relayer] queued round:179682414 {"price":"1238780"}
+13:49:01 info  [relayer] round:179682414 signed + persisted (write-ahead) {"tx":"84e1f5…efbb","contractId":"CALOIZ…65OG"}
+13:49:06 info  [relayer] round:179682414 confirmed {"tx":"84e1f5…efbb","ledger":6160099}
+13:49:10 info  [indexer] indexed 1 new price event(s) {"lastRound":179682414,"contractId":"CALOIZ…65OG","payloadVersion":1}
+13:49:10 info  [relayer] queued round:179682415 {"price":"1238780"}
+13:49:11 info  [relayer] round:179682415 signed + persisted (write-ahead) {"tx":"dc9169…fad6","contractId":"CALOIZ…65OG"}
+13:49:16 info  [relayer] round:179682415 confirmed {"tx":"dc9169…fad6","ledger":6160101}
+13:49:20 info  [indexer] indexed 1 new price event(s) {"lastRound":179682415,"contractId":"CALOIZ…65OG","payloadVersion":1}
+13:49:20 info  [relayer] queued round:179682416 {"price":"1238780"}
+13:49:21 info  [relayer] round:179682416 signed + persisted (write-ahead) {"tx":"990c5e…df7b","contractId":"CALOIZ…65OG"}
+13:49:27 info  [relayer] round:179682416 confirmed {"tx":"990c5e…df7b","ledger":6160103}
+13:49:30 info  [indexer] indexed 1 new price event(s) {"lastRound":179682416,"contractId":"CALOIZ…65OG","payloadVersion":1}
+13:49:30 warn  [relayer] price feed retry 1 in 124ms {"error":"coingecko HTTP 429"}
+13:49:31 warn  [relayer] price feed retry 2 in 212ms {"error":"coingecko HTTP 429"}
+13:49:31 error [relayer] skipping round 179682417: price feed unavailable {"source":"coingecko:stellar/usd","error":"coingecko HTTP 429"}
+13:49:40 warn  [relayer] price feed retry 1 in 428ms {"error":"coingecko HTTP 429"}
+13:49:41 warn  [relayer] price feed retry 2 in 547ms {"error":"coingecko HTTP 429"}
+13:49:41 error [relayer] skipping round 179682418: price feed unavailable {"source":"coingecko:stellar/usd","error":"coingecko HTTP 429"}
+13:49:50 warn  [relayer] price feed retry 1 in 442ms {"error":"coingecko HTTP 429"}
+13:49:51 warn  [relayer] price feed retry 2 in 907ms {"error":"coingecko HTTP 429"}
+13:49:52 error [relayer] skipping round 179682419: price feed unavailable {"source":"coingecko:stellar/usd","error":"coingecko HTTP 429"}
+13:49:56 warn  [guard] WRITES PAUSED: on-chain WASM differs from artifacts — upgrade in progress or artifacts out of date {"contractId":"CALOIZ…65OG","artifacts":"a1222b…b3ca","ledger":"5cce7f…2aa5"}
+13:49:57 warn  [artifacts] artifact changed — hot-swapping without restart {"contractId":"CALOIZ…65OG -> CALOIZ…65OG","wasmHash":"a1222b…b3ca -> 5cce7f…2aa5","upgradeStrategy":"in-place"}
+13:49:57 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CALOIZ…65OG","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+13:50:00 warn  [relayer] price feed retry 1 in 305ms {"error":"coingecko HTTP 429"}
+13:50:01 warn  [relayer] price feed retry 2 in 199ms {"error":"coingecko HTTP 429"}
+13:50:01 error [relayer] skipping round 179682420: price feed unavailable {"source":"coingecko:stellar/usd","error":"coingecko HTTP 429"}
+13:50:10 warn  [relayer] price feed retry 1 in 408ms {"error":"coingecko HTTP 429"}
+13:50:11 warn  [relayer] price feed retry 2 in 454ms {"error":"coingecko HTTP 429"}
+13:50:11 error [relayer] skipping round 179682421: price feed unavailable {"source":"coingecko:stellar/usd","error":"coingecko HTTP 429"}
+13:50:20 warn  [relayer] price feed retry 1 in 301ms {"error":"coingecko HTTP 429"}
+13:50:21 warn  [relayer] price feed retry 2 in 764ms {"error":"coingecko HTTP 429"}
+13:50:22 error [relayer] skipping round 179682422: price feed unavailable {"source":"coingecko:stellar/usd","error":"coingecko HTTP 429"}
+13:50:30 info  [relayer] queued round:179682423 {"price":"1239440"}
+13:50:31 info  [relayer] round:179682423 signed + persisted (write-ahead) {"tx":"3990d7…b8ed","contractId":"CALOIZ…65OG"}
+13:50:36 info  [relayer] round:179682423 confirmed {"tx":"3990d7…b8ed","ledger":6160117}
+13:50:40 info  [indexer] indexed 1 new price event(s) {"lastRound":179682423,"contractId":"CALOIZ…65OG","payloadVersion":2}
+13:50:40 info  [relayer] queued round:179682424 {"price":"1239660"}
+13:50:41 info  [relayer] round:179682424 signed + persisted (write-ahead) {"tx":"9e6b5d…7dbc","contractId":"CALOIZ…65OG"}
+13:50:47 info  [relayer] round:179682424 confirmed {"tx":"9e6b5d…7dbc","ledger":6160119}
+13:50:50 info  [indexer] indexed 1 new price event(s) {"lastRound":179682424,"contractId":"CALOIZ…65OG","payloadVersion":2}
+13:50:50 info  [relayer] queued round:179682425 {"price":"1239660"}
+13:50:51 info  [relayer] round:179682425 signed + persisted (write-ahead) {"tx":"d2ecc6…dfd0","contractId":"CALOIZ…65OG"}
+13:50:57 info  [relayer] round:179682425 confirmed {"tx":"d2ecc6…dfd0","ledger":6160121}
+13:51:00 info  [indexer] indexed 1 new price event(s) {"lastRound":179682425,"contractId":"CALOIZ…65OG","payloadVersion":2}
+13:51:00 info  [relayer] queued round:179682426 {"price":"1239660"}
+13:51:01 info  [relayer] round:179682426 signed + persisted (write-ahead) {"tx":"cfaad8…c922","contractId":"CALOIZ…65OG"}
+13:51:07 info  [relayer] round:179682426 confirmed {"tx":"cfaad8…c922","ledger":6160123}
+13:51:10 info  [indexer] indexed 1 new price event(s) {"lastRound":179682426,"contractId":"CALOIZ…65OG","payloadVersion":2}
+13:51:11 info  [relayer] queued round:179682427 {"price":"1239660"}
+13:51:11 info  [relayer] round:179682427 signed + persisted (write-ahead) {"tx":"3e0337…1b35","contractId":"CALOIZ…65OG"}
+13:51:16 warn  [artifacts] artifact changed — hot-swapping without restart {"contractId":"CALOIZ…65OG -> CD5UUK…SQMQ","wasmHash":"5cce7f…2aa5 -> 5cce7f…2aa5","upgradeStrategy":"redeploy"}
+13:51:17 info  [relayer] round:179682427 confirmed {"tx":"3e0337…1b35","ledger":6160125}
+13:51:20 info  [indexer] following lineage of 2 contract id(s) {"ids":["CD5UUK…SQMQ","CALOIZ…65OG"]}
+13:51:20 info  [relayer] queued round:179682428 {"price":"1239660"}
+13:51:21 info  [indexer] indexed 1 new price event(s) {"lastRound":179682427,"contractId":"CALOIZ…65OG","payloadVersion":2}
+13:51:21 info  [relayer] round:179682428 signed + persisted (write-ahead) {"tx":"7efa5d…8a3f","contractId":"CD5UUK…SQMQ"}
+13:51:26 info  [relayer] round:179682428 confirmed {"tx":"7efa5d…8a3f","ledger":6160127}
+13:51:30 info  [indexer] indexed 1 new price event(s) {"lastRound":179682428,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+13:51:30 info  [relayer] queued round:179682429 {"price":"1239660"}
+13:51:31 info  [relayer] round:179682429 signed + persisted (write-ahead) {"tx":"88f052…01ec","contractId":"CD5UUK…SQMQ"}
+13:51:36 info  [relayer] round:179682429 confirmed {"tx":"88f052…01ec","ledger":6160129}
+13:51:40 info  [indexer] indexed 1 new price event(s) {"lastRound":179682429,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+13:51:40 warn  [relayer] price feed retry 1 in 80ms {"error":"coingecko HTTP 429"}
+13:51:41 warn  [relayer] price feed retry 2 in 669ms {"error":"coingecko HTTP 429"}
+13:51:41 error [relayer] skipping round 179682430: price feed unavailable {"source":"coingecko:stellar/usd","error":"coingecko HTTP 429"}
+13:51:50 warn  [relayer] price feed retry 1 in 4ms {"error":"coingecko HTTP 429"}
+13:51:50 warn  [relayer] price feed retry 2 in 266ms {"error":"coingecko HTTP 429"}
+13:51:50 error [relayer] skipping round 179682431: price feed unavailable {"source":"coingecko:stellar/usd","error":"coingecko HTTP 429"}
+13:51:54 info  [juazeiro] SIGTERM received, shutting down

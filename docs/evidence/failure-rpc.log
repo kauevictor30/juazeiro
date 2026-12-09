@@ -1,0 +1,138 @@
+[flaky-rpc] proxying https://soroban-testnet.stellar.org on http://localhost:8799 (failRate=0)
+13:52:36 info  [artifacts] loaded {"contract":"oracle","contractId":"CD5UUKQ3ACNEVAUA2CV42QHBEHSXF6CRRK6PUFXOO4EGEA25Q44GSQMQ","wasmHash":"5cce7f52123159bcc2d8d0113f7d0267b87a2d1c62e4a7c8feecfead08ed2aa5"}
+13:52:36 info  [juazeiro] starting {"network":"testnet","rpc":"http://localhost:8799","contract":"oracle","signer":"GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F","priceSource":"mock:random-walk","roundMs":10000}
+13:52:37 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CD5UUK…SQMQ","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+13:52:37 info  [indexer] following lineage of 2 contract id(s) {"ids":["CD5UUK…SQMQ","CALOIZ…65OG"]}
+13:52:37 info  [api] listening on http://localhost:8790
+13:52:38 info  [relayer] queued round:179682435 {"price":"2972438"}
+13:52:38 info  [indexer] indexed 20 new price event(s) {"lastRound":179682429,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+13:52:38 info  [relayer] round:179682435 signed + persisted (write-ahead) {"tx":"7ff08a…c756","contractId":"CD5UUK…SQMQ"}
+13:52:40 info  [relayer] round:179682435 confirmed {"tx":"7ff08a…c756","ledger":6160142}
+13:52:41 info  [relayer] queued round:179682436 {"price":"2997679"}
+13:52:41 info  [relayer] round:179682436 signed + persisted (write-ahead) {"tx":"1084dd…bc7b","contractId":"CD5UUK…SQMQ"}
+13:52:42 info  [indexer] indexed 1 new price event(s) {"lastRound":179682435,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+13:52:47 info  [relayer] round:179682436 confirmed {"tx":"1084dd…bc7b","ledger":6160143}
+13:52:47 info  [indexer] indexed 1 new price event(s) {"lastRound":179682436,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+=== FLAKY 50% 10:52:49
+[flaky-rpc] failRate=0.5
+13:52:50 info  [relayer] queued round:179682437 {"price":"2986089"}
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+13:52:50 warn  [guard] WRITES PAUSED: cannot verify on-chain WASM (Request failed with status code 503) {"contractId":"CD5UUK…SQMQ","artifacts":"5cce7f…2aa5","ledger":"∅"}
+[flaky-rpc] ✗ injected 503 for getEvents
+13:52:52 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CD5UUK…SQMQ","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for simulateTransaction
+13:52:53 warn  [relayer] round:179682437 simulate retry 1 in 340ms {"error":"simulate submit: Request failed with status code 503"}
+[flaky-rpc] ✗ injected 503 for simulateTransaction
+13:52:54 warn  [relayer] round:179682437 simulate retry 2 in 741ms {"error":"simulate submit: Request failed with status code 503"}
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+13:52:55 warn  [guard] WRITES PAUSED: cannot verify on-chain WASM (Request failed with status code 503) {"contractId":"CD5UUK…SQMQ","artifacts":"5cce7f…2aa5","ledger":"∅"}
+[flaky-rpc] ✗ injected 503 for simulateTransaction
+13:52:55 warn  [relayer] round:179682437 simulate retry 3 in 1171ms {"error":"simulate submit: Request failed with status code 503"}
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+13:52:56 warn  [relayer] round:179682437 simulate retry 4 in 3272ms {"error":"Account not found: GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F"}
+13:52:58 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CD5UUK…SQMQ","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+13:53:00 info  [relayer] round:179682437 signed + persisted (write-ahead) {"tx":"6b48d2…3e20","contractId":"CD5UUK…SQMQ"}
+[flaky-rpc] ✗ injected 503 for sendTransaction
+13:53:00 warn  [relayer] round:179682437 send retry 1 in 275ms {"error":"Request failed with status code 503"}
+[flaky-rpc] ✗ injected 503 for getTransaction
+[flaky-rpc] ✗ injected 503 for getTransaction
+[flaky-rpc] ✗ injected 503 for getTransaction
+[flaky-rpc] ✗ injected 503 for getTransaction
+[flaky-rpc] ✗ injected 503 for getTransaction
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+[flaky-rpc] ✗ injected 503 for getEvents
+13:53:07 warn  [guard] WRITES PAUSED: cannot verify on-chain WASM (Request failed with status code 503) {"contractId":"CD5UUK…SQMQ","artifacts":"5cce7f…2aa5","ledger":"∅"}
+[flaky-rpc] ✗ injected 503 for getEvents
+13:53:08 info  [indexer] indexed 1 new price event(s) {"lastRound":179682437,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+[flaky-rpc] ✗ injected 503 for getTransaction
+13:53:08 warn  [relayer] round:179682437 will retry on next tick {"attempts":1,"error":"Request failed with status code 503"}
+13:53:09 info  [relayer] queued round:179682438 {"price":"2966281"}
+13:53:09 info  [relayer] round:179682437 confirmed (recovered by hash) {"tx":"6b48d2…3e20"}
+13:53:10 info  [relayer] queued round:179682439 {"price":"2988718"}
+13:53:10 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CD5UUK…SQMQ","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+13:53:11 warn  [guard] WRITES PAUSED: cannot verify on-chain WASM (Request failed with status code 503) {"contractId":"CD5UUK…SQMQ","artifacts":"5cce7f…2aa5","ledger":"∅"}
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getEvents
+13:53:13 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CD5UUK…SQMQ","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+13:53:14 warn  [guard] WRITES PAUSED: cannot verify on-chain WASM (Request failed with status code 503) {"contractId":"CD5UUK…SQMQ","artifacts":"5cce7f…2aa5","ledger":"∅"}
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+[flaky-rpc] ✗ injected 503 for getEvents
+13:53:16 warn  [indexer] indexer pass failed, will retry {"error":"Request failed with status code 503"}
+13:53:19 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CD5UUK…SQMQ","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+13:53:20 info  [relayer] queued round:179682440 {"price":"2997717"}
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+13:53:20 warn  [guard] WRITES PAUSED: cannot verify on-chain WASM (Request failed with status code 503) {"contractId":"CD5UUK…SQMQ","artifacts":"5cce7f…2aa5","ledger":"∅"}
+[flaky-rpc] ✗ injected 503 for getEvents
+13:53:22 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CD5UUK…SQMQ","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for simulateTransaction
+13:53:23 warn  [relayer] round:179682438 simulate retry 1 in 348ms {"error":"simulate submit: Request failed with status code 503"}
+=== RPC DOWN 10:53:24
+[flaky-rpc] failRate=1
+[flaky-rpc] ✗ injected 503 for simulateTransaction
+13:53:24 warn  [relayer] round:179682438 simulate retry 2 in 281ms {"error":"simulate submit: Request failed with status code 503"}
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+13:53:24 warn  [relayer] round:179682438 simulate retry 3 in 1161ms {"error":"Account not found: GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F"}
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+13:53:25 warn  [guard] WRITES PAUSED: cannot verify on-chain WASM (Request failed with status code 503) {"contractId":"CD5UUK…SQMQ","artifacts":"5cce7f…2aa5","ledger":"∅"}
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+13:53:25 warn  [relayer] round:179682438 simulate retry 4 in 3865ms {"error":"Account not found: GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F"}
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+13:53:29 warn  [relayer] round:179682438 will retry on next tick {"attempts":1,"error":"Account not found: GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F"}
+[flaky-rpc] ✗ injected 503 for getEvents
+13:53:30 info  [relayer] queued round:179682441 {"price":"2993420"}
+[flaky-rpc] ✗ injected 503 for getEvents
+13:53:30 warn  [indexer] indexer pass failed, will retry {"error":"Request failed with status code 503"}
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getEvents
+13:53:34 warn  [indexer] indexer pass failed, will retry {"error":"Request failed with status code 503"}
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+13:53:40 info  [relayer] queued round:179682442 {"price":"3023013"}
+[flaky-rpc] ✗ injected 503 for getEvents
+13:53:42 warn  [indexer] indexer pass failed, will retry {"error":"Request failed with status code 503"}
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+[flaky-rpc] ✗ injected 503 for getEvents
+[flaky-rpc] ✗ injected 503 for getLedgerEntries
+=== RPC UP 10:53:47
+[flaky-rpc] failRate=0
+13:53:50 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CD5UUK…SQMQ","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+13:53:50 info  [relayer] queued round:179682443 {"price":"3031796"}
+13:53:51 info  [relayer] round:179682438 signed + persisted (write-ahead) {"tx":"ab314c…a123","contractId":"CD5UUK…SQMQ"}
+13:53:56 info  [relayer] round:179682438 confirmed {"tx":"ab314c…a123","ledger":6160157}
+13:53:57 info  [relayer] round:179682439 signed + persisted (write-ahead) {"tx":"c5abc1…83d2","contractId":"CD5UUK…SQMQ"}
+13:53:57 info  [indexer] indexed 1 new price event(s) {"lastRound":179682438,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+13:54:01 info  [relayer] round:179682439 confirmed {"tx":"c5abc1…83d2","ledger":6160158}
+13:54:02 info  [relayer] round:179682440 signed + persisted (write-ahead) {"tx":"962356…aadd","contractId":"CD5UUK…SQMQ"}
+13:54:02 info  [indexer] indexed 1 new price event(s) {"lastRound":179682439,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+13:54:06 info  [relayer] round:179682440 confirmed {"tx":"962356…aadd","ledger":6160159}
+13:54:06 info  [relayer] round:179682441 signed + persisted (write-ahead) {"tx":"dfe70b…0fe1","contractId":"CD5UUK…SQMQ"}
+13:54:07 info  [indexer] indexed 1 new price event(s) {"lastRound":179682440,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+13:54:10 info  [relayer] round:179682441 confirmed {"tx":"dfe70b…0fe1","ledger":6160160}
+13:54:11 info  [relayer] round:179682442 signed + persisted (write-ahead) {"tx":"0b2f40…92ec","contractId":"CD5UUK…SQMQ"}
+13:54:12 info  [indexer] indexed 1 new price event(s) {"lastRound":179682441,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+13:54:16 info  [relayer] round:179682442 confirmed {"tx":"0b2f40…92ec","ledger":6160161}
+13:54:17 info  [relayer] round:179682443 signed + persisted (write-ahead) {"tx":"d7da76…5e84","contractId":"CD5UUK…SQMQ"}
+13:54:17 info  [indexer] indexed 1 new price event(s) {"lastRound":179682442,"contractId":"CD5UUK…SQMQ","payloadVersion":2}
+13:54:19 info  [juazeiro] SIGTERM received, shutting down

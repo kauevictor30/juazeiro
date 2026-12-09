@@ -1,49 +1,144 @@
-# juazeiro
+# 🌳 Juazeiro
 
-Minimal Caatinga project with a Soroban contract stub (no frontend template).
+**An oracle relayer + event indexer for Soroban that stays up while its contract is upgraded.**
+Built with [Caatinga](https://caatinga.xyz) for the Latam Caatinga Bounties: *Backend, Automation & Agents* track.
 
-## Workflow
+> The juazeiro is the caatinga tree that stays green through the drought.
+> This service stays writable through contract upgrades.
+
+Caatinga's own docs say its scope ends at "resolved contract IDs", and HTTP APIs and async jobs are up to the
+application. Juazeiro is that application layer, built for a backend that must survive `ctg upgrade` and
+`ctg deploy --upgrade` without a restart:
+
+| Component | What it does |
+| --- | --- |
+| **Artifact registry** (`src/artifacts.ts`) | Reads `caatinga.artifacts.json` through `@caatinga/core`'s `readArtifacts` (schema-validated), hot-reloads it, and only swaps to a *valid* snapshot (last-good wins). No contract ID is hardcoded anywhere. |
+| **Upgrade Guard** (`src/guard.ts`) | A fail-closed circuit breaker. Before every write it compares the **on-chain WASM hash** with the artifact's `wasmHash`. If they differ (an upgrade is mid-flight) or it cannot tell (RPC down), writes pause and reads continue. When the two agree again, writes resume on their own. |
+| **Relayer** (`src/relayer.ts`) | Publishes XLM/USD every round. Uses write-ahead job states (`queued → signed → sent → confirmed`). The signed envelope is persisted **before** it is sent. |
+| **Lineage indexer** (`src/indexer.ts`) | Follows the current contract ID **plus every ID in `history[]`**, so a redeploy does not split the price series. Tags each event with its payload version (v1/v2). |
+| **HTTP API** (`src/api.ts`) | `/health`, `/v1/prices`, `/v1/prices/latest`, `/v1/lineage`, `/v1/jobs`, `POST /v1/rounds` (with `Idempotency-Key`). |
+
+## Idempotency: three layers
+
+1. **SQLite primary key** on the idempotency key (`round:<slot>` or `api:<Idempotency-Key>`). A restart inside a slot never creates a second job.
+2. **Persisted signed envelope.** After a crash, the service asks the RPC about *that exact hash*. If the tx never landed, it resends **the same bytes**, so the network dedupes it.
+3. **The contract itself** rejects `round <= last_round` (`OracleError::StaleRound`). The relayer treats that as "already applied", not as an error to retry.
+
+Retries use exponential backoff with jitter and only apply to errors classified as retryable (transport, `TRY_AGAIN_LATER`, `txBadSeq`). Contract errors are never retried blindly.
+
+## Quick start
+
+Requirements: Node 22+, Rust 1.91.1+ with `wasm32v1-none`, Stellar CLI ≥ 23 (tested with 27.1.0).
 
 ```bash
+git clone <this repo> && cd juazeiro
 npm install
-npm test
-npx ctg doctor
-npx ctg build app
-npx ctg deploy app --source <identity>
-npx ctg read app.version
-npx ctg read app.hello
+npm test                                   # contract (v1 + v2) + service unit tests
+
+# Identities: secrets stay in the Stellar CLI keystore, never in this repo
+stellar keys generate deployer --network testnet --fund
+stellar keys generate backend-server --network testnet --fund
 ```
 
-## Tests
-
-Run the Rust contract tests from the project root:
+Put your own public addresses in `caatinga.config.ts` (`ADMIN` = `stellar keys address deployer`,
+`RELAYER` = `stellar keys address backend-server`), then deploy and start:
 
 ```bash
-npm test
-# or directly:
-cargo test --manifest-path contracts/app/Cargo.toml
+npx ctg doctor --network testnet --source deployer
+npx ctg build oracle
+npx ctg deploy oracle --network testnet --source deployer
+
+cp .env.example .env                       # git-ignored
+JUAZEIRO_SIGNER_IDENTITY=backend-server npm start
+curl localhost:8790/health
 ```
 
-## Contract
+> If you just want to run against the contract already deployed in this repo's artifacts, you need the
+> relayer key that contract trusts. Deploy your own instead: the steps above take about 5 minutes.
 
-- `hello()` — read-only; returns Soroban Symbol `hello`
-- `version()` — read-only; returns `1`
+## Demo: upgrade while the service is running
 
-Use `ctg read` for read-only methods. Use `ctg invoke` only after you add state-changing methods to the contract.
+Terminal 1: `JUAZEIRO_SIGNER_IDENTITY=backend-server JUAZEIRO_GUARD_INTERVAL_MS=1000 npm start`
 
-## TypeScript bindings (optional)
+Terminal 2:
 
-This scaffold has no frontend, so `ctg generate` is not configured. To generate a typed
-client for the contract, add a `frontend` section to `caatinga.config.ts`:
+```bash
+# 1. In-place upgrade to v2 (same contract ID, new WASM; v2 events also carry a timestamp)
+#    edit caatinga.config.ts: buildFeatures: ["--features", "v2"]
+npx ctg upgrade oracle --network testnet --source deployer
+curl localhost:8790/v1/prices/latest          # payload_version: 2
 
-```ts
-  frontend: {
-    bindingsOutput: "./src/contracts/generated"
-  }
+# 2. Redeploy (new contract ID): the service follows it, the lineage keeps both
+npx ctg deploy oracle --network testnet --source deployer --upgrade
+curl localhost:8790/v1/lineage
 ```
 
-Then run `npx ctg generate app`.
+What the service logs (from [`docs/evidence/upgrade-while-running.log`](docs/evidence/upgrade-while-running.log)):
 
-Soroban `Symbol` parameters are generated as TypeScript `string` values with host-specific restrictions — see the Caatinga docs on [Soroban types](https://github.com/caatinga/caatinga/blob/main/docs/soroban-types.md).
+```
+13:49:56 warn  [guard] WRITES PAUSED: on-chain WASM differs from artifacts — upgrade in progress ... {"artifacts":"a1222b…b3ca","ledger":"5cce7f…2aa5"}
+13:49:57 warn  [artifacts] artifact changed — hot-swapping without restart {"wasmHash":"a1222b…b3ca -> 5cce7f…2aa5","upgradeStrategy":"in-place"}
+13:49:57 info  [guard] WRITES ENABLED: ledger matches artifacts
+...
+13:51:16 warn  [artifacts] artifact changed — hot-swapping without restart {"contractId":"CALOIZ…65OG -> CD5UUK…SQMQ","upgradeStrategy":"redeploy"}
+13:51:20 info  [indexer] following lineage of 2 contract id(s)
+13:51:21 info  [relayer] round:179682428 signed + persisted (write-ahead) {"contractId":"CD5UUK…SQMQ"}
+```
 
-Edit `contracts/app/src/lib.rs` to customize the contract. Add a frontend later with `@caatinga/client` and your chosen UI stack.
+## Demo: failure handling
+
+```bash
+npm run flaky-rpc                                            # terminal A: proxy on :8799
+JUAZEIRO_RPC_URL=http://localhost:8799 JUAZEIRO_PRICE_SOURCE=mock \
+  JUAZEIRO_SIGNER_IDENTITY=backend-server npm start          # terminal B
+curl "localhost:8799/__flaky?rate=0.5"                       # 50% of RPC calls fail
+curl localhost:8799/__down                                   # full outage → /health: writes paused
+curl localhost:8799/__up                                     # backlog drains by itself
+
+# Crash between "signed" and "sent", then restart: same tx hash is recovered, no duplicate
+JUAZEIRO_FAULT_CRASH_AFTER_SIGN=1 JUAZEIRO_SIGNER_IDENTITY=backend-server npm start
+JUAZEIRO_SIGNER_IDENTITY=backend-server npm start
+```
+
+Evidence: [`failure-rpc.log`](docs/evidence/failure-rpc.log) · [`failure-crash.log`](docs/evidence/failure-crash.log)
+
+```
+13:54:58 info  [relayer] round:179682449 signed + persisted (write-ahead) {"tx":"5da004…d17e"}
+13:54:58 error [relayer] FAULT INJECTION: crashing after persisting tx hash, before sending it
+=== RUN 2: normal restart
+13:55:04 warn  [relayer] recovering 1 unfinished job(s) from a previous run {"jobs":["round:179682449:signed@5da004…d17e"]}
+13:55:05 warn  [relayer] round:179682449 tx 5da004…d17e not seen on-chain — resending the SAME envelope
+13:55:11 info  [relayer] round:179682449 confirmed {"tx":"5da004…d17e"}
+```
+
+API idempotency: same key + same body → `200` replay; same key + different body → `409`; no key → `400`.
+
+## Deployed on testnet
+
+| | Contract ID | WASM |
+| --- | --- | --- |
+| current (v2, redeploy) | `CD5UUKQ3ACNEVAUA2CV42QHBEHSXF6CRRK6PUFXOO4EGEA25Q44GSQMQ` | `5cce7f52…2aa5` |
+| history (v1 → v2 in-place) | `CALOIZUTULN4RBAT4MGPMLEHIEKDXLRBB6PHRTOI2NJ7JDXHUIV265OG` | `a1222b1d…b3ca` → `5cce7f52…2aa5` |
+
+Source of truth: [`caatinga.artifacts.json`](caatinga.artifacts.json). `ctg doctor` output: [first run](docs/evidence/doctor-first.txt) · [final run](docs/evidence/doctor-final.txt).
+
+## Configuration
+
+| Env | Default | |
+| --- | --- | --- |
+| `JUAZEIRO_SIGNER_IDENTITY` / `JUAZEIRO_SIGNER_SECRET` | — | see [SECURITY.md](docs/SECURITY.md) |
+| `JUAZEIRO_NETWORK` | `testnet` | RPC and passphrase come from `caatinga.config.ts` |
+| `JUAZEIRO_CONTRACT` | `oracle` | name in the Caatinga config/artifacts |
+| `JUAZEIRO_PRICE_SOURCE` | `coingecko` | `mock` for offline demos |
+| `JUAZEIRO_ROUND_MS` | `30000` | CoinGecko's free tier rate-limits faster rounds |
+| `JUAZEIRO_RPC_URL` | — | override, e.g. the flaky proxy |
+| `PORT` | `8790` | |
+
+## Docs
+
+- [SECURITY.md](docs/SECURITY.md): key management
+- [FRICTION_LOG.md](docs/FRICTION_LOG.md): Caatinga friction log + usage metrics
+
+## License
+
+[MIT](LICENSE)

@@ -16,6 +16,12 @@ export default defineConfig({
       deployArgs: { admin: ADMIN, relayer: RELAYER }
     }
   },
+  smoke: {
+    reads: [
+      { contract: "oracle", method: "version", expect: "2" },
+      { contract: "oracle", method: "last_round", expect: { matcher: "reachable" } }
+    ]
+  },
   networks: {
     testnet: {
       rpcUrl: "https://soroban-testnet.stellar.org",
