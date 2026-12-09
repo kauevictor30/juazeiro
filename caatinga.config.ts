@@ -11,8 +11,8 @@ export default defineConfig({
     oracle: {
       path: "./contracts/oracle",
       wasm: "./contracts/oracle/target/wasm32v1-none/release/oracle.wasm",
-      // Flip to ["v2"] and run `ctg upgrade oracle` to ship v2 in place.
-      buildFeatures: [],
+      // buildFeatures takes raw `stellar contract build` flags. Set ["--features", "v2"] and run `ctg upgrade oracle` to ship v2 in place.
+      buildFeatures: ["--features", "v2"],
       deployArgs: { admin: ADMIN, relayer: RELAYER }
     }
   },

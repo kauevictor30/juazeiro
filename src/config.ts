@@ -20,7 +20,7 @@ export const config = {
   rpcUrlOverride: process.env.JUAZEIRO_RPC_URL,
   port: num("PORT", 8790),
   dbPath: path.resolve(process.env.JUAZEIRO_DB ?? "./data/juazeiro.db"),
-  roundMs: num("JUAZEIRO_ROUND_MS", 15_000),
+  roundMs: num("JUAZEIRO_ROUND_MS", 30_000),
   priceSource: (process.env.JUAZEIRO_PRICE_SOURCE ?? "coingecko") as "coingecko" | "mock",
   guardIntervalMs: num("JUAZEIRO_GUARD_INTERVAL_MS", 3_000),
   indexerIntervalMs: num("JUAZEIRO_INDEXER_INTERVAL_MS", 5_000),
