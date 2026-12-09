@@ -1,0 +1,100 @@
+# Architecture
+
+Juazeiro is one Node.js process with four loops that share a SQLite file. Caatinga owns
+deployment and the artifacts file. Juazeiro owns everything that happens *after* a contract ID is
+resolved, which is where Caatinga's documented scope ends.
+
+```
+                ctg deploy / ctg upgrade / ctg deploy --upgrade
+                                   │ writes
+                                   ▼
+ caatinga.config.ts        caatinga.artifacts.json  ◀── source of truth for contract IDs
+ (rpcUrl, passphrase)       │ fs.watch + 10s poll
+        │ loadConfig()      │ readArtifacts() (schema-validated, last-good wins)
+        ▼                   ▼
+ ┌──────────────────────────────────────────────────────────────────────┐
+ │                         Juazeiro process                             │
+ │                                                                      │
+ │  ArtifactRegistry ──"change"──▶ UpgradeGuard ◀── every 3s ──┐        │
+ │   current entry                 ledger wasmHash             │        │
+ │   lineage()                     == artifact wasmHash ?      │        │
+ │      │                               │ writable?            │        │
+ │      │                               ▼                      │        │
+ │      │        price feed ──▶ Relayer (1s tick) ──────────── RPC ◀────┤
+ │      │                       queued→signed→sent→confirmed           │
+ │      │                               │                              │
+ │      └──── ids ────▶ Indexer (5s) ── getEvents(all lineage ids) ────┤
+ │                              │                                      │
+ │                              ▼                                      │
+ │                     SQLite: jobs · events · kv(cursor)              │
+ │                              ▲                                      │
+ │                     HTTP API :8790 (reads + POST /v1/rounds)        │
+ └──────────────────────────────────────────────────────────────────────┘
+```
+
+## Modules
+
+| File | Responsibility |
+| --- | --- |
+| `src/main.ts` | Wiring and graceful shutdown. Reads the network from `caatinga.config.ts` via `loadConfig`. |
+| `src/artifacts.ts` | `ArtifactRegistry`: load, validate, hot-reload, emit `change`, build the lineage. |
+| `src/guard.ts` | `UpgradeGuard`: compares the on-chain WASM hash with the artifact hash and gates writes. |
+| `src/relayer.ts` | Schedules rounds, runs the job state machine, recovers after crashes. |
+| `src/indexer.ts` | Cursor-based event ingestion across all lineage contract IDs. |
+| `src/chain.ts` | Every Stellar RPC call, plus error classification (`retryable` / `stale-round` / `permanent`). |
+| `src/store.ts` | SQLite schema and idempotent writes (`ON CONFLICT DO NOTHING`). |
+| `src/retry.ts` | Exponential backoff with full jitter; retries only `retryable` errors. |
+| `src/signer.ts` | Loads the relayer key from a secret manager env var or a Stellar CLI identity. |
+| `src/api.ts` | HTTP API (`node:http`, no framework). |
+| `contracts/oracle` | Soroban contract. The `v2` cargo feature changes the event payload. |
+
+## Flows
+
+### Contract lifecycle
+
+| Event | What Caatinga writes | What Juazeiro does |
+| --- | --- | --- |
+| `ctg deploy` | `contractId`, `wasmHash`, `resolvedDeployArgs` | Loads the entry at boot. |
+| `ctg upgrade` (in-place) | Same `contractId`, new `wasmHash`, `upgradeStrategy: "in-place"`, a `history[]` entry | The ledger hash changes first → **guard pauses writes**. Then the artifacts change → registry swaps → guard re-checks → **writes resume**. Measured window: about 1 s. |
+| `ctg deploy --upgrade` (redeploy) | New `contractId`, old one moved to `history[]` with `upgradeType: "new-contract"` | The registry swaps the ID and the relayer writes to the new contract on its next job. The indexer sees a new lineage, resets its cursor and backfills, so the series has no gap. |
+| Broken artifacts file | n/a | `readArtifacts` throws `CAATINGA_ARTIFACT_INVALID`. The registry logs it and **keeps the last valid snapshot**. |
+
+### Write path (one round)
+
+```
+scheduleRound ── slot = floor(now / roundMs), key = "round:<slot>"
+   │  INSERT ... ON CONFLICT DO NOTHING            ← idempotency layer 1
+   ▼
+queued ── guard.snapshot.writable && guard.check() (live re-check)
+   │  simulate (prepareTransaction) + sign
+   │    └─ StaleRound from simulation → "already-applied"  ← layer 3 (contract)
+   ▼
+signed ── tx_hash + tx_xdr persisted BEFORE network I/O  ← layer 2
+   │  sendTransaction (retry: 503, TRY_AGAIN_LATER, txBadSeq)
+   ▼
+sent ── poll getTransaction
+   ├─ SUCCESS   → confirmed
+   ├─ FAILED    → back to queued (re-simulation classifies it)
+   └─ NOT_FOUND → stays "sent"; reconcile() next tick
+```
+
+`reconcile()` handles jobs found in `signed`/`sent` after a restart. If the hash is on-chain, the job is
+done. If not, and the tx has not expired, it resends the stored envelope (same hash, so the network
+dedupes it). If it has expired, it rebuilds from `queued`.
+
+## Design decisions
+
+| Decision | Why | Alternative rejected |
+| --- | --- | --- |
+| Compare **WASM hashes**, not version numbers | The hash is ledger truth and is already in the artifacts. Nothing has to be added to the contract. | Calling `version()`: needs contract cooperation and costs a simulation. |
+| Guard is **fail-closed** | A wrong price costs more than a skipped round. | Fail-open: keeps writing while blind. |
+| One worker, sequential jobs | A single signer account has a single sequence number. Parallel sends would fight over it. | Channel accounts: more throughput, not needed at 30 s rounds. |
+| SQLite (`node:sqlite`) | Built into Node 22, transactional, no extra service to run. | Postgres/Redis: more infrastructure for a single-process service. |
+| `@stellar/stellar-sdk` directly for writes | `@caatinga/client` explicitly excludes backend signing. | Shelling out to `ctg invoke`: slow, and the key would sit in a subprocess. |
+| Never invent a price | When the feed fails, the round is skipped and logged. | Reusing the last price: hides an outage from consumers. |
+
+## Known limits
+
+- One contract per process (`JUAZEIRO_CONTRACT`). Run several processes for several contracts.
+- RPC `getEvents` accepts at most 5 contract IDs per filter. Longer lineages would need multiple filters.
+- Testnet RPC keeps a limited event window, so history older than about `JUAZEIRO_BACKFILL_LEDGERS` ledgers is lost unless the service was running when it happened.

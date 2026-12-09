@@ -136,8 +136,12 @@ Source of truth: [`caatinga.artifacts.json`](caatinga.artifacts.json). `ctg doct
 
 ## Docs
 
+- [SUBMISSION.md](docs/SUBMISSION.md): bounty requirements → where each one is met
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md): components, lifecycle and write-path flows, design decisions
+- [API.md](docs/API.md): HTTP endpoint reference
 - [SECURITY.md](docs/SECURITY.md): key management
 - [FRICTION_LOG.md](docs/FRICTION_LOG.md): Caatinga friction log + usage metrics
+- [DEMO.md](docs/DEMO.md): video script (pt-BR)
 
 ## License
 

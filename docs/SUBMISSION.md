@@ -1,0 +1,42 @@
+# Submission checklist
+
+Latam Caatinga Bounties: **Backend, Automation & Agents**. Each requirement is mapped to where it is met.
+
+## Rules
+
+| Rule | Where |
+| --- | --- |
+| Deploy at least one Soroban contract using Caatinga | `ctg deploy oracle`: [`caatinga.config.ts`](../caatinga.config.ts), [`caatinga.artifacts.json`](../caatinga.artifacts.json) |
+| Resolve contract IDs from Caatinga artifacts, not hardcoded | [`src/artifacts.ts`](../src/artifacts.ts) (`readArtifacts` from `@caatinga/core`); the network comes from `loadConfig` in [`src/main.ts`](../src/main.ts) |
+| Continued operation after a contract upgrade | In-place and redeploy, both while running: [`evidence/upgrade-while-running.log`](evidence/upgrade-while-running.log) |
+| Error handling, retries and idempotency | [`src/retry.ts`](../src/retry.ts), [`src/chain.ts`](../src/chain.ts) (error classes), [`src/relayer.ts`](../src/relayer.ts) (write-ahead + reconcile), [ARCHITECTURE.md](ARCHITECTURE.md#write-path-one-round) |
+| Secure key management, no committed secrets | [SECURITY.md](SECURITY.md), [`.env.example`](../.env.example), [`.gitignore`](../.gitignore) |
+| Runnable backend service | `npm start`: [README quick start](../README.md#quick-start) |
+
+## Deliverables
+
+| Deliverable | Where |
+| --- | --- |
+| Public GitHub repository | *(add link)* |
+| Backend startup instructions | [README.md](../README.md#quick-start) |
+| Contract deployment configuration and artifacts | [`caatinga.config.ts`](../caatinga.config.ts) · [`caatinga.artifacts.json`](../caatinga.artifacts.json) · [`contracts/oracle`](../contracts/oracle/src/lib.rs) |
+| Upgrade while the service is running | [`evidence/upgrade-while-running.log`](evidence/upgrade-while-running.log) + video |
+| Evidence of failure handling | [`evidence/failure-rpc.log`](evidence/failure-rpc.log) (flaky + outage) · [`evidence/failure-crash.log`](evidence/failure-crash.log) (crash after sign, API idempotency) |
+| Demo video (≤ 3 min) | *(add link)*. Script: [DEMO.md](DEMO.md) |
+| Caatinga friction log | [FRICTION_LOG.md](FRICTION_LOG.md) |
+
+## Event-specific requirements (from the bounty page)
+
+| Requirement | Where |
+| --- | --- |
+| Open-source license | [LICENSE](../LICENSE) (MIT) |
+| `ctg doctor` output, first and final run | [`evidence/doctor-first.txt`](evidence/doctor-first.txt) · [`evidence/doctor-final.txt`](evidence/doctor-final.txt) |
+| Usage metrics (time to first deploy, commands, versions, template) | [FRICTION_LOG.md › Usage metrics](FRICTION_LOG.md#usage-metrics) |
+| Testnet only, deployed through Caatinga, artifacts never hand-edited | Every artifact change came from `ctg deploy` / `ctg upgrade` (see the git history) |
+| Tests | `npm test`: 3 contract tests × 2 feature sets + 5 service tests |
+
+## Before submitting
+
+- [ ] Push to a public GitHub repo and fill in the link above
+- [ ] Upload the video and fill in the link above
+- [ ] Submit both links on GrantFox
