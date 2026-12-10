@@ -1,4 +1,6 @@
-# 🌳 Juazeiro
+<p align="center"><img src="docs/assets/logo.svg" width="128" alt="Juazeiro logo"></p>
+
+# Juazeiro
 
 **An oracle relayer + event indexer for Soroban that stays up while its contract is upgraded.**
 Built with [Caatinga](https://caatinga.xyz) for the Latam Caatinga Bounties: *Backend, Automation & Agents* track.
