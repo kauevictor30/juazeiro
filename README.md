@@ -1,16 +1,49 @@
-<p align="center"><img src="docs/assets/logo.svg" width="128" alt="Juazeiro logo"></p>
+<div align="center">
+
+<img src="docs/assets/logo.svg" width="140" alt="Juazeiro logo">
 
 # Juazeiro
 
 **An oracle relayer + event indexer for Soroban that stays up while its contract is upgraded.**
+
+[![Soroban](https://img.shields.io/badge/Soroban-testnet-7d00ff?logo=stellar&logoColor=white)](https://stellar.org/soroban)
+[![Caatinga](https://img.shields.io/badge/Caatinga_CLI-3.14.1-2ea043)](https://caatinga.xyz)
+[![Node](https://img.shields.io/badge/Node-22%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![Rust](https://img.shields.io/badge/Rust-1.91.1%2B-b7410e?logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+**English** · [Português](README.pt-BR.md)
+
+[Quick start](#-quick-start) · [Upgrade demo](#-demo-upgrade-while-the-service-is-running) · [Failure handling](#-demo-failure-handling) · [Deployed contracts](#-deployed-on-testnet) · [Docs](#-docs)
+
+</div>
+
+---
+
 Built with [Caatinga](https://caatinga.xyz) for the Latam Caatinga Bounties: *Backend, Automation & Agents* track.
 
-> The juazeiro is the caatinga tree that stays green through the drought.
+> 🌳 The juazeiro is the caatinga tree that stays green through the drought.
 > This service stays writable through contract upgrades.
 
 Caatinga's own docs say its scope ends at "resolved contract IDs", and HTTP APIs and async jobs are up to the
 application. Juazeiro is that application layer, built for a backend that must survive `ctg upgrade` and
-`ctg deploy --upgrade` without a restart:
+`ctg deploy --upgrade` without a restart.
+
+## 🧩 Components
+
+```mermaid
+flowchart LR
+    A[caatinga.artifacts.json] -->|readArtifacts + hot reload| R[Artifact registry]
+    R --> G[Upgrade Guard]
+    R --> I[Lineage indexer]
+    G -->|writes allowed?| L[Relayer]
+    L -->|signed tx| S[(Soroban testnet)]
+    S -.->|on-chain WASM hash| G
+    S -->|events| I
+    L --> D[(SQLite jobs)]
+    I --> D
+    D --> H[HTTP API]
+```
 
 | Component | What it does |
 | --- | --- |
@@ -20,7 +53,7 @@ application. Juazeiro is that application layer, built for a backend that must s
 | **Lineage indexer** (`src/indexer.ts`) | Follows the current contract ID **plus every ID in `history[]`**, so a redeploy does not split the price series. Tags each event with its payload version (v1/v2). |
 | **HTTP API** (`src/api.ts`) | `/health`, `/v1/prices`, `/v1/prices/latest`, `/v1/lineage`, `/v1/jobs`, `POST /v1/rounds` (with `Idempotency-Key`). |
 
-## Idempotency: three layers
+## 🔁 Idempotency: three layers
 
 1. **SQLite primary key** on the idempotency key (`round:<slot>` or `api:<Idempotency-Key>`). A restart inside a slot never creates a second job.
 2. **Persisted signed envelope.** After a crash, the service asks the RPC about *that exact hash*. If the tx never landed, it resends **the same bytes**, so the network dedupes it.
@@ -28,7 +61,7 @@ application. Juazeiro is that application layer, built for a backend that must s
 
 Retries use exponential backoff with jitter and only apply to errors classified as retryable (transport, `TRY_AGAIN_LATER`, `txBadSeq`). Contract errors are never retried blindly.
 
-## Quick start
+## 🚀 Quick start
 
 Requirements: Node 22+, Rust 1.91.1+ with `wasm32v1-none`, Stellar CLI ≥ 23 (tested with 27.1.0).
 
@@ -55,10 +88,11 @@ JUAZEIRO_SIGNER_IDENTITY=backend-server npm start
 curl localhost:8790/health
 ```
 
+> [!NOTE]
 > If you just want to run against the contract already deployed in this repo's artifacts, you need the
 > relayer key that contract trusts. Deploy your own instead: the steps above take about 5 minutes.
 
-## Demo: upgrade while the service is running
+## ⏫ Demo: upgrade while the service is running
 
 Terminal 1: `JUAZEIRO_SIGNER_IDENTITY=backend-server JUAZEIRO_GUARD_INTERVAL_MS=1000 npm start`
 
@@ -87,7 +121,7 @@ What the service logs (from [`docs/evidence/upgrade-while-running.log`](docs/evi
 13:51:21 info  [relayer] round:179682428 signed + persisted (write-ahead) {"contractId":"CD5UUK…SQMQ"}
 ```
 
-## Demo: failure handling
+## 💥 Demo: failure handling
 
 ```bash
 npm run flaky-rpc                                            # terminal A: proxy on :8799
@@ -115,7 +149,7 @@ Evidence: [`failure-rpc.log`](docs/evidence/failure-rpc.log) · [`failure-crash.
 
 API idempotency: same key + same body → `200` replay; same key + different body → `409`; no key → `400`.
 
-## Deployed on testnet
+## 🌐 Deployed on testnet
 
 | | Contract ID | WASM |
 | --- | --- | --- |
@@ -126,7 +160,7 @@ API idempotency: same key + same body → `200` replay; same key + different bod
 
 Source of truth: [`caatinga.artifacts.json`](caatinga.artifacts.json). `ctg doctor` output: [first run](docs/evidence/doctor-first.txt) · [final run](docs/evidence/doctor-final.txt).
 
-## Configuration
+## ⚙️ Configuration
 
 | Env | Default | |
 | --- | --- | --- |
@@ -138,15 +172,17 @@ Source of truth: [`caatinga.artifacts.json`](caatinga.artifacts.json). `ctg doct
 | `JUAZEIRO_RPC_URL` | — | override, e.g. the flaky proxy |
 | `PORT` | `8790` | |
 
-## Docs
+## 📚 Docs
 
-- [SUBMISSION.md](docs/SUBMISSION.md): bounty requirements → where each one is met
-- [ARCHITECTURE.md](docs/ARCHITECTURE.md): components, lifecycle and write-path flows, design decisions
-- [API.md](docs/API.md): HTTP endpoint reference
-- [SECURITY.md](docs/SECURITY.md): key management
-- [FRICTION_LOG.md](docs/FRICTION_LOG.md): Caatinga friction log + usage metrics
-- [DEMO.md](docs/DEMO.md): video script
+| Doc | Content |
+| --- | --- |
+| [SUBMISSION.md](docs/SUBMISSION.md) | bounty requirements → where each one is met |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | components, lifecycle and write-path flows, design decisions |
+| [API.md](docs/API.md) | HTTP endpoint reference |
+| [SECURITY.md](docs/SECURITY.md) | key management |
+| [FRICTION_LOG.md](docs/FRICTION_LOG.md) | Caatinga friction log + usage metrics |
+| [DEMO.md](docs/DEMO.md) | video script |
 
-## License
+## 📄 License
 
 [MIT](LICENSE)
