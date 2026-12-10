@@ -94,6 +94,10 @@ curl localhost:8790/health
 
 ## ⏫ Demo: upgrade while the service is running
 
+<p align="center"><img src="docs/assets/demo/upgrade.gif" width="900" alt="In-place upgrade: writes pause, artifacts hot-swap, writes resume"></p>
+
+<p align="center"><img src="docs/assets/demo/redeploy.gif" width="900" alt="Redeploy: the service follows the new contract ID and the lineage"></p>
+
 Terminal 1: `JUAZEIRO_SIGNER_IDENTITY=backend-server JUAZEIRO_GUARD_INTERVAL_MS=1000 npm start`
 
 Terminal 2:
@@ -122,6 +126,10 @@ What the service logs (from [`docs/evidence/upgrade-while-running.log`](docs/evi
 ```
 
 ## 💥 Demo: failure handling
+
+<p align="center"><img src="docs/assets/demo/failures.gif" width="900" alt="Flaky and down RPC: retries, fail-closed guard, backlog drains"></p>
+
+<p align="center"><img src="docs/assets/demo/crash.gif" width="900" alt="Crash after signing: the same envelope is resent, no duplicate"></p>
 
 ```bash
 npm run flaky-rpc                                            # terminal A: proxy on :8799
