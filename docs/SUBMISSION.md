@@ -22,7 +22,7 @@ Latam Caatinga Bounties: **Backend, Automation & Agents**. Each requirement is m
 | Contract deployment configuration and artifacts | [`caatinga.config.ts`](../caatinga.config.ts) · [`caatinga.artifacts.json`](../caatinga.artifacts.json) · [`contracts/oracle`](../contracts/oracle/src/lib.rs) |
 | Upgrade while the service is running | [`evidence/upgrade-while-running.log`](evidence/upgrade-while-running.log) + video |
 | Evidence of failure handling | [`evidence/failure-rpc.log`](evidence/failure-rpc.log) (flaky + outage) · [`evidence/failure-crash.log`](evidence/failure-crash.log) (crash after sign, API idempotency) |
-| Demo video (≤ 3 min) | *(add link)*. Script: [DEMO.md](DEMO.md) · raw output of the recorded run: [`evidence/demo-recording.log`](evidence/demo-recording.log) |
+| Demo video (≤ 3 min) | [youtu.be/eaePpmIRGOk](https://youtu.be/eaePpmIRGOk). Script: [DEMO.md](DEMO.md) · raw output of the recorded run: [`evidence/demo-recording.log`](evidence/demo-recording.log) |
 | Caatinga friction log | [FRICTION_LOG.md](FRICTION_LOG.md) |
 
 ## Event-specific requirements (from the bounty page)
