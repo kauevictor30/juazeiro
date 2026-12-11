@@ -32,11 +32,11 @@ Latam Caatinga Bounties: **Backend, Automation & Agents**. Each requirement is m
 | Open-source license | [LICENSE](../LICENSE) (MIT) |
 | `ctg doctor` output, first and final run | [`evidence/doctor-first.txt`](evidence/doctor-first.txt) · [`evidence/doctor-final.txt`](evidence/doctor-final.txt) |
 | Usage metrics (time to first deploy, commands, versions, template) | [FRICTION_LOG.md › Usage metrics](FRICTION_LOG.md#usage-metrics) |
-| Testnet only, deployed through Caatinga, artifacts never hand-edited | Every artifact change came from `ctg deploy` / `ctg upgrade` (see the git history) |
-| Tests | `npm test`: 3 contract tests × 2 feature sets + 5 service tests |
+| Testnet only, deployed through Caatinga, artifacts never hand-edited | Every artifact change was written by `ctg deploy` / `ctg upgrade` and committed unmodified. `git log -- caatinga.artifacts.json` lists the 4 commits that touched it, each entry carries the fields Caatinga writes (`caatingaVersion`, `checksum`, `history`), and the last upgrade and redeploy were recorded live in [`evidence/demo-recording.log`](evidence/demo-recording.log). Git shows what changed, not which tool wrote it, so this is our statement rather than a proof |
+| Tests | `npm test`: 3 contract tests × 2 feature sets + 7 service tests |
 
 ## Before submitting
 
 - [x] Push to a public GitHub repo and fill in the link above
-- [ ] Upload the video and fill in the link above
-- [ ] Submit both links on GrantFox
+- [x] Upload the video and fill in the link above
+- [x] Submit both links on GrantFox
