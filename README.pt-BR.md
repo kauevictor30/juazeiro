@@ -71,7 +71,23 @@ Requisitos: Node 22+, Rust 1.91.1+ com `wasm32v1-none`, Stellar CLI ≥ 23 (test
 git clone https://github.com/kauevictor30/juazeiro && cd juazeiro
 npm install
 npm test                                   # contract (v1 + v2) + service unit tests
+```
 
+### Opção A: somente leitura contra o contrato já implantado (sem chaves)
+
+Indexa o contrato que já está no `caatinga.artifacts.json` e serve a API. Nenhum signer é carregado,
+o relayer não inicia e nada é escrito on-chain; `POST /v1/rounds` responde `503`.
+
+```bash
+JUAZEIRO_READ_ONLY=1 npm start
+curl localhost:8790/health                 # "writes": "disabled (read-only)"
+curl localhost:8790/v1/lineage
+curl localhost:8790/v1/prices/latest
+```
+
+### Opção B: deploy completo
+
+```bash
 # Identities: secrets stay in the Stellar CLI keystore, never in this repo
 stellar keys generate deployer --network testnet --fund
 stellar keys generate backend-server --network testnet --fund
@@ -91,8 +107,8 @@ curl localhost:8790/health
 ```
 
 > [!NOTE]
-> Para rodar contra o contrato que já está nos artefatos deste repo, você precisaria da chave do relayer em que
-> esse contrato confia. Faça o seu próprio deploy: os passos acima levam uns 5 minutos.
+> Escrever no contrato que já está nos artefatos deste repo exige a chave do relayer em que ele confia,
+> por isso a Opção B faz o seu próprio deploy (uns 5 minutos). A Opção A não precisa de chave.
 
 ## ⏫ Demo: upgrade com o serviço rodando
 
@@ -175,6 +191,7 @@ Fonte da verdade: [`caatinga.artifacts.json`](caatinga.artifacts.json). Saída d
 | Variável | Padrão | |
 | --- | --- | --- |
 | `JUAZEIRO_SIGNER_IDENTITY` / `JUAZEIRO_SIGNER_SECRET` | — | veja o [SECURITY.md](docs/SECURITY.md) |
+| `JUAZEIRO_READ_ONLY` | — | `1` roda só o indexer e a API: sem signer, sem relayer, sem escrita |
 | `JUAZEIRO_NETWORK` | `testnet` | RPC e passphrase vêm do `caatinga.config.ts` |
 | `JUAZEIRO_CONTRACT` | `oracle` | nome no config/artefatos do Caatinga |
 | `JUAZEIRO_PRICE_SOURCE` | `coingecko` | `mock` para demos offline |

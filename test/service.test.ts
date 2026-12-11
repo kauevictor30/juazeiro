@@ -3,6 +3,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import type { AddressInfo } from "node:net";
+import { startApi } from "../src/api.ts";
+import type { ArtifactRegistry } from "../src/artifacts.ts";
 import { ChainError, priceEventFilters } from "../src/chain.ts";
 import { PriceSanity } from "../src/price-feed.ts";
 import { withRetry } from "../src/retry.ts";
@@ -97,4 +100,32 @@ test("price sanity: a one-off outlier is held back, a confirmed move goes throug
   assert.equal(sanity.check(4_000_000n).ok, false); // +27%: held back
   assert.equal(sanity.check(4_050_000n).ok, true); // confirmed by the next reading
   assert.equal(sanity.check(4_100_000n).ok, true); // new reference is the confirmed price
+});
+
+test("api: read-only mode serves reads and refuses rounds with 503", async () => {
+  const registry = {
+    current: { contractId: "CTEST", wasmHash: "abc", upgradeStrategy: "in-place" },
+    lineage: () => [],
+  } as unknown as ArtifactRegistry;
+  const server = startApi(0, { store: new Store(tmpDb()), registry, contract: "oracle", network: "testnet" });
+  await new Promise((resolve) => server.once("listening", resolve));
+  const base = `http://localhost:${(server.address() as AddressInfo).port}`;
+  try {
+    const health = await (await fetch(`${base}/health`)).json();
+    assert.equal(health.status, "ok");
+    assert.equal(health.writes, "disabled (read-only)");
+    assert.equal(health.guard, null);
+
+    const round = await fetch(`${base}/v1/rounds`, {
+      method: "POST",
+      headers: { "idempotency-key": "k1", "content-type": "application/json" },
+      body: JSON.stringify({ round: 1, price: "1000000" }),
+    });
+    assert.equal(round.status, 503);
+    assert.equal((await round.json()).error, "read_only_mode");
+
+    assert.equal((await fetch(`${base}/v1/lineage`)).status, 200);
+  } finally {
+    server.close();
+  }
 });

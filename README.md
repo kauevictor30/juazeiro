@@ -71,7 +71,23 @@ Requirements: Node 22+, Rust 1.91.1+ with `wasm32v1-none`, Stellar CLI ≥ 23 (t
 git clone https://github.com/kauevictor30/juazeiro && cd juazeiro
 npm install
 npm test                                   # contract (v1 + v2) + service unit tests
+```
 
+### Option A: read-only against the deployed contract (no keys needed)
+
+Indexes the contract already recorded in `caatinga.artifacts.json` and serves the API. No signer is
+loaded, the relayer does not start and nothing is written on-chain; `POST /v1/rounds` answers `503`.
+
+```bash
+JUAZEIRO_READ_ONLY=1 npm start
+curl localhost:8790/health                 # "writes": "disabled (read-only)"
+curl localhost:8790/v1/lineage
+curl localhost:8790/v1/prices/latest
+```
+
+### Option B: full deploy
+
+```bash
 # Identities: secrets stay in the Stellar CLI keystore, never in this repo
 stellar keys generate deployer --network testnet --fund
 stellar keys generate backend-server --network testnet --fund
@@ -91,8 +107,8 @@ curl localhost:8790/health
 ```
 
 > [!NOTE]
-> If you just want to run against the contract already deployed in this repo's artifacts, you need the
-> relayer key that contract trusts. Deploy your own instead: the steps above take about 5 minutes.
+> Writing to the contract already in this repo's artifacts needs the relayer key that contract trusts,
+> so Option B deploys your own (about 5 minutes). Option A needs no key.
 
 ## ⏫ Demo: upgrade while the service is running
 
@@ -175,6 +191,7 @@ Source of truth: [`caatinga.artifacts.json`](caatinga.artifacts.json). `ctg doct
 | Env | Default | |
 | --- | --- | --- |
 | `JUAZEIRO_SIGNER_IDENTITY` / `JUAZEIRO_SIGNER_SECRET` | — | see [SECURITY.md](docs/SECURITY.md) |
+| `JUAZEIRO_READ_ONLY` | — | `1` runs the indexer and API only: no signer, no relayer, no writes |
 | `JUAZEIRO_NETWORK` | `testnet` | RPC and passphrase come from `caatinga.config.ts` |
 | `JUAZEIRO_CONTRACT` | `oracle` | name in the Caatinga config/artifacts |
 | `JUAZEIRO_PRICE_SOURCE` | `coingecko` | `mock` for offline demos |

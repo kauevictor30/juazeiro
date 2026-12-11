@@ -29,6 +29,8 @@ export const config = {
   guardIntervalMs: num("JUAZEIRO_GUARD_INTERVAL_MS", 3_000),
   indexerIntervalMs: num("JUAZEIRO_INDEXER_INTERVAL_MS", 5_000),
   backfillLedgers: num("JUAZEIRO_BACKFILL_LEDGERS", 2_000),
+  /** Indexer + API only: no signer is loaded and nothing is written on-chain. */
+  readOnly: process.env.JUAZEIRO_READ_ONLY === "1",
   /** Failure injection for the demo: exit right after the tx hash is persisted, before send. */
   faultCrashAfterSign: process.env.JUAZEIRO_FAULT_CRASH_AFTER_SIGN === "1",
 };

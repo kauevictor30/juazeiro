@@ -10,8 +10,8 @@ const log = logger("api");
 interface Deps {
   store: Store;
   registry: ArtifactRegistry;
-  guard: UpgradeGuard;
-  relayer: Relayer;
+  /** Absent in read-only mode (JUAZEIRO_READ_ONLY=1): no signer, no relayer. */
+  writes?: { guard: UpgradeGuard; relayer: Relayer };
   contract: string;
   network: string;
 }
@@ -32,13 +32,13 @@ async function handle(req: IncomingMessage, res: ServerResponse, d: Deps): Promi
   const limit = clamp(Number(url.searchParams.get("limit") ?? 20), 1, 200);
 
   if (req.method === "GET" && url.pathname === "/health") {
-    const g = d.guard.snapshot;
+    const g = d.writes?.guard.snapshot;
     const a = d.registry.current;
     return send(res, 200, {
-      status: g.writable ? "ok" : "degraded",
-      writes: g.writable ? "enabled" : "paused",
+      status: !g || g.writable ? "ok" : "degraded",
+      writes: !g ? "disabled (read-only)" : g.writable ? "enabled" : "paused",
       reads: "enabled",
-      guard: g,
+      guard: g ?? null,
       contract: { name: d.contract, network: d.network, contractId: a.contractId, wasmHash: a.wasmHash, upgradeStrategy: a.upgradeStrategy },
       indexer: { latestLedger: Number(d.store.get("indexer.latestLedger") ?? 0) },
     });
@@ -69,6 +69,9 @@ async function handle(req: IncomingMessage, res: ServerResponse, d: Deps): Promi
   // Manual/agent submission. Idempotency-Key semantics: same key + same body → same job;
   // same key + different body → 409.
   if (req.method === "POST" && url.pathname === "/v1/rounds") {
+    if (!d.writes) {
+      return send(res, 503, { error: "read_only_mode", message: "This instance runs with JUAZEIRO_READ_ONLY=1 and does not submit rounds." });
+    }
     const key = req.headers["idempotency-key"];
     if (typeof key !== "string" || !/^[\w:.-]{1,128}$/.test(key)) {
       return send(res, 400, { error: "missing_or_invalid_idempotency_key" });
@@ -84,7 +87,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, d: Deps): Promi
     if (!Number.isSafeInteger(round) || round <= 0 || !/^[1-9]\d{0,30}$/.test(price)) {
       return send(res, 400, { error: "round must be a positive integer, price a positive integer string (7 decimals)" });
     }
-    const { job, created, conflict } = d.relayer.enqueue(`api:${key}`, round, BigInt(price));
+    const { job, created, conflict } = d.writes.relayer.enqueue(`api:${key}`, round, BigInt(price));
     if (conflict) return send(res, 409, { error: "idempotency_key_reused_with_different_payload", job: strip(job) });
     return send(res, created ? 202 : 200, { replayed: !created, job: strip(job) });
   }

@@ -24,47 +24,54 @@ async function main() {
   await registry.load();
   registry.start();
 
-  const signer = await loadSigner();
+  // Read-only mode (JUAZEIRO_READ_ONLY=1): artifacts + indexer + API, no signer and no on-chain writes.
+  const signer = config.readOnly ? undefined : await loadSigner();
   const store = new Store(config.dbPath);
-  const guard = new UpgradeGuard(registry, chain, signer.publicKey());
-  const feed = config.priceSource === "mock" ? mock() : coingecko(config.maxPriceAgeMs);
-  const relayer = new Relayer(store, chain, registry, guard, signer, feed, {
-    roundMs: config.roundMs,
-    maxDeviationPct: config.maxDeviationPct,
-    faultCrashAfterSign: config.faultCrashAfterSign,
-  });
+  let writes: { guard: UpgradeGuard; relayer: Relayer } | undefined;
+  let feedName = "none (read-only)";
+  if (signer) {
+    const guard = new UpgradeGuard(registry, chain, signer.publicKey());
+    const feed = config.priceSource === "mock" ? mock() : coingecko(config.maxPriceAgeMs);
+    const relayer = new Relayer(store, chain, registry, guard, signer, feed, {
+      roundMs: config.roundMs,
+      maxDeviationPct: config.maxDeviationPct,
+      faultCrashAfterSign: config.faultCrashAfterSign,
+    });
+    writes = { guard, relayer };
+    feedName = feed.name;
+    // React to artifact changes immediately instead of waiting for the next guard tick.
+    registry.on("change", () => void guard.check());
+  }
   const indexer = new Indexer(store, chain, registry, config.backfillLedgers);
-
-  // React to artifact changes immediately instead of waiting for the next guard tick.
-  registry.on("change", () => void guard.check());
 
   log.info("starting", {
     network: config.network,
     rpc: chain.rpcUrl,
     contract: config.contract,
-    signer: signer.publicKey(),
-    priceSource: feed.name,
+    signer: signer?.publicKey() ?? "none (read-only)",
+    priceSource: feedName,
     roundMs: config.roundMs,
   });
 
-  await guard.check();
-  guard.start(config.guardIntervalMs);
+  if (writes) {
+    await writes.guard.check();
+    writes.guard.start(config.guardIntervalMs);
+  }
   indexer.start(config.indexerIntervalMs);
-  relayer.start();
+  writes?.relayer.start();
   const server = startApi(config.port, {
     store,
     registry,
-    guard,
-    relayer,
+    writes,
     contract: config.contract,
     network: config.network,
   });
 
   const shutdown = (signal: string) => {
     log.info(`${signal} received, shutting down`);
-    relayer.stop();
+    writes?.relayer.stop();
     indexer.stop();
-    guard.stop();
+    writes?.guard.stop();
     registry.stop();
     server.close(() => process.exit(0));
   };
