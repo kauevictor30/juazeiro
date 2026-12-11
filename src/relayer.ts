@@ -4,7 +4,7 @@ import { short } from "./artifacts.ts";
 import { ChainError, type Chain } from "./chain.ts";
 import type { UpgradeGuard } from "./guard.ts";
 import { logger } from "./log.ts";
-import type { PriceFeed } from "./price-feed.ts";
+import { PriceSanity, type PriceFeed } from "./price-feed.ts";
 import { withRetry } from "./retry.ts";
 import type { Job, Store } from "./store.ts";
 
@@ -13,6 +13,7 @@ const MAX_ATTEMPTS = 10;
 
 export interface RelayerOptions {
   roundMs: number;
+  maxDeviationPct: number;
   faultCrashAfterSign: boolean;
 }
 
@@ -30,6 +31,7 @@ export class Relayer {
   private loop: NodeJS.Timeout | undefined;
   private busy = false;
   private lastRound = 0;
+  private readonly sanity: PriceSanity;
 
   constructor(
     private readonly store: Store,
@@ -39,7 +41,9 @@ export class Relayer {
     private readonly signer: Keypair,
     private readonly feed: PriceFeed,
     private readonly opts: RelayerOptions
-  ) {}
+  ) {
+    this.sanity = new PriceSanity(opts.maxDeviationPct);
+  }
 
   start(): void {
     const recovering = this.store.openJobs();
@@ -88,6 +92,11 @@ export class Relayer {
         attempts: 3,
         onRetry: (err, n, ms) => log.warn(`price feed retry ${n} in ${ms}ms`, { error: errMsg(err) }),
       });
+      const verdict = this.sanity.check(price);
+      if (!verdict.ok) {
+        log.warn(`skipping round ${round}: price ${price} held back`, { source: this.feed.name, reason: verdict.reason });
+        return;
+      }
       this.enqueue(key, round, price);
     } catch (err) {
       // Never publish a made-up price: skipping a round is the safe failure.

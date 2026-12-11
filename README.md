@@ -1,11 +1,13 @@
 <div align="center">
 
-<img src="docs/assets/logo.svg" width="140" alt="Juazeiro logo">
-
-# Juazeiro
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/juazeiro-horizontal-dark.svg">
+  <img src="docs/assets/brand/juazeiro-horizontal-light.svg" width="460" alt="Juazeiro — Oracle for Stellar">
+</picture>
 
 **An oracle relayer + event indexer for Soroban that stays up while its contract is upgraded.**
 
+[![CI](https://github.com/kauevictor30/juazeiro/actions/workflows/ci.yml/badge.svg)](https://github.com/kauevictor30/juazeiro/actions/workflows/ci.yml)
 [![Soroban](https://img.shields.io/badge/Soroban-testnet-7d00ff?logo=stellar&logoColor=white)](https://stellar.org/soroban)
 [![Caatinga](https://img.shields.io/badge/Caatinga_CLI-3.14.1-2ea043)](https://caatinga.xyz)
 [![Node](https://img.shields.io/badge/Node-22%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
@@ -49,8 +51,8 @@ flowchart LR
 | --- | --- |
 | **Artifact registry** (`src/artifacts.ts`) | Reads `caatinga.artifacts.json` through `@caatinga/core`'s `readArtifacts` (schema-validated), hot-reloads it, and only swaps to a *valid* snapshot (last-good wins). No contract ID is hardcoded anywhere. |
 | **Upgrade Guard** (`src/guard.ts`) | A fail-closed circuit breaker. Before every write it compares the **on-chain WASM hash** with the artifact's `wasmHash`. If they differ (an upgrade is mid-flight) or it cannot tell (RPC down), writes pause and reads continue. When the two agree again, writes resume on their own. |
-| **Relayer** (`src/relayer.ts`) | Publishes XLM/USD every round. Uses write-ahead job states (`queued → signed → sent → confirmed`). The signed envelope is persisted **before** it is sent. |
-| **Lineage indexer** (`src/indexer.ts`) | Follows the current contract ID **plus every ID in `history[]`**, so a redeploy does not split the price series. Tags each event with its payload version (v1/v2). |
+| **Relayer** (`src/relayer.ts`) | Publishes XLM/USD every round. Stale readings and one-off spikes are held back before signing (a move is accepted once the next reading confirms it). Uses write-ahead job states (`queued → signed → sent → confirmed`). The signed envelope is persisted **before** it is sent. |
+| **Lineage indexer** (`src/indexer.ts`) | Follows the current contract ID **plus every ID in `history[]`**, so a redeploy does not split the price series. Lineages longer than 5 IDs are split across `getEvents` filters (up to 25). Tags each event with its payload version (v1/v2). |
 | **HTTP API** (`src/api.ts`) | `/health`, `/v1/prices`, `/v1/prices/latest`, `/v1/lineage`, `/v1/jobs`, `POST /v1/rounds` (with `Idempotency-Key`). |
 
 ## 🔁 Idempotency: three layers
@@ -176,6 +178,8 @@ Source of truth: [`caatinga.artifacts.json`](caatinga.artifacts.json). `ctg doct
 | `JUAZEIRO_NETWORK` | `testnet` | RPC and passphrase come from `caatinga.config.ts` |
 | `JUAZEIRO_CONTRACT` | `oracle` | name in the Caatinga config/artifacts |
 | `JUAZEIRO_PRICE_SOURCE` | `coingecko` | `mock` for offline demos |
+| `JUAZEIRO_MAX_PRICE_AGE_MS` | `300000` | CoinGecko readings older than this are rejected |
+| `JUAZEIRO_MAX_DEVIATION_PCT` | `10` | a bigger move needs a confirming reading before it is signed |
 | `JUAZEIRO_ROUND_MS` | `30000` | CoinGecko's free tier rate-limits faster rounds |
 | `JUAZEIRO_RPC_URL` | — | override, e.g. the flaky proxy |
 | `PORT` | `8790` | |

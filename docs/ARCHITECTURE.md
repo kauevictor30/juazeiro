@@ -96,5 +96,5 @@ dedupes it). If it has expired, it rebuilds from `queued`.
 ## Known limits
 
 - One contract per process (`JUAZEIRO_CONTRACT`). Run several processes for several contracts.
-- RPC `getEvents` accepts at most 5 contract IDs per filter. Longer lineages would need multiple filters.
+- RPC `getEvents` accepts at most 5 contract IDs per filter and 5 filters per request, so the indexer splits the lineage into chunks of 5 (`priceEventFilters` in `src/chain.ts`). Past 25 IDs it fails loudly instead of dropping contracts.
 - Testnet RPC keeps a limited event window, so history older than about `JUAZEIRO_BACKFILL_LEDGERS` ledgers is lost unless the service was running when it happened.

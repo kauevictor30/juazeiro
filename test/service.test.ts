@@ -3,7 +3,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { ChainError } from "../src/chain.ts";
+import { ChainError, priceEventFilters } from "../src/chain.ts";
+import { PriceSanity } from "../src/price-feed.ts";
 import { withRetry } from "../src/retry.ts";
 import { Store } from "../src/store.ts";
 
@@ -75,4 +76,25 @@ test("store: re-indexing the same events is a no-op", () => {
   };
   assert.equal(store.saveEvents([event]), 1);
   assert.equal(store.saveEvents([event]), 0);
+});
+
+test("chain: a lineage longer than 5 ids is split into filters, none dropped", () => {
+  const ids = Array.from({ length: 12 }, (_, i) => `C${i}`);
+  const filters = priceEventFilters(ids);
+  assert.deepEqual(
+    filters.map((f) => f.contractIds),
+    [ids.slice(0, 5), ids.slice(5, 10), ids.slice(10)]
+  );
+  assert.throws(() => priceEventFilters(Array.from({ length: 26 }, (_, i) => `C${i}`)), ChainError);
+});
+
+test("price sanity: a one-off outlier is held back, a confirmed move goes through", () => {
+  const sanity = new PriceSanity(10);
+  assert.equal(sanity.check(3_000_000n).ok, true); // first reading: no reference yet
+  assert.equal(sanity.check(3_200_000n).ok, true); // +6.7%: inside the band
+  assert.equal(sanity.check(9_000_000n).ok, false); // spike: held back
+  assert.equal(sanity.check(3_150_000n).ok, true); // back to normal: spike dropped
+  assert.equal(sanity.check(4_000_000n).ok, false); // +27%: held back
+  assert.equal(sanity.check(4_050_000n).ok, true); // confirmed by the next reading
+  assert.equal(sanity.check(4_100_000n).ok, true); // new reference is the confirmed price
 });

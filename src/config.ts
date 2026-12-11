@@ -22,6 +22,10 @@ export const config = {
   dbPath: path.resolve(process.env.JUAZEIRO_DB ?? "./data/juazeiro.db"),
   roundMs: num("JUAZEIRO_ROUND_MS", 30_000),
   priceSource: (process.env.JUAZEIRO_PRICE_SOURCE ?? "coingecko") as "coingecko" | "mock",
+  /** CoinGecko readings older than this are rejected (stale source). */
+  maxPriceAgeMs: num("JUAZEIRO_MAX_PRICE_AGE_MS", 300_000),
+  /** A round moving more than this from the last accepted price needs a confirming reading. */
+  maxDeviationPct: num("JUAZEIRO_MAX_DEVIATION_PCT", 10),
   guardIntervalMs: num("JUAZEIRO_GUARD_INTERVAL_MS", 3_000),
   indexerIntervalMs: num("JUAZEIRO_INDEXER_INTERVAL_MS", 5_000),
   backfillLedgers: num("JUAZEIRO_BACKFILL_LEDGERS", 2_000),

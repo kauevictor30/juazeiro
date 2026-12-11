@@ -1,11 +1,13 @@
 <div align="center">
 
-<img src="docs/assets/logo.svg" width="140" alt="Logo do Juazeiro">
-
-# Juazeiro
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/juazeiro-horizontal-dark.svg">
+  <img src="docs/assets/brand/juazeiro-horizontal-light.svg" width="460" alt="Juazeiro — Oracle for Stellar">
+</picture>
 
 **Um relayer de oráculo + indexador de eventos para Soroban que continua no ar enquanto o contrato é atualizado.**
 
+[![CI](https://github.com/kauevictor30/juazeiro/actions/workflows/ci.yml/badge.svg)](https://github.com/kauevictor30/juazeiro/actions/workflows/ci.yml)
 [![Soroban](https://img.shields.io/badge/Soroban-testnet-7d00ff?logo=stellar&logoColor=white)](https://stellar.org/soroban)
 [![Caatinga](https://img.shields.io/badge/Caatinga_CLI-3.14.1-2ea043)](https://caatinga.xyz)
 [![Node](https://img.shields.io/badge/Node-22%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
@@ -49,8 +51,8 @@ flowchart LR
 | --- | --- |
 | **Registro de artefatos** (`src/artifacts.ts`) | Lê o `caatinga.artifacts.json` com o `readArtifacts` do `@caatinga/core` (com validação de schema), recarrega o arquivo a quente e só troca para um snapshot *válido* (vale o último bom). Nenhum ID de contrato fica fixo no código. |
 | **Upgrade Guard** (`src/guard.ts`) | Um disjuntor que falha fechado. Antes de cada escrita, compara o **hash do WASM on-chain** com o `wasmHash` do artefato. Se forem diferentes (upgrade em andamento) ou se não der para saber (RPC fora), as escritas pausam e as leituras continuam. Quando os dois voltam a bater, as escritas voltam sozinhas. |
-| **Relayer** (`src/relayer.ts`) | Publica XLM/USD a cada rodada. Usa estados de job com write-ahead (`queued → signed → sent → confirmed`). O envelope assinado é salvo **antes** de ser enviado. |
-| **Indexador de linhagem** (`src/indexer.ts`) | Acompanha o ID de contrato atual **e todos os IDs do `history[]`**, então um redeploy não quebra a série de preços. Marca cada evento com a versão do payload (v1/v2). |
+| **Relayer** (`src/relayer.ts`) | Publica XLM/USD a cada rodada. Leituras velhas e picos isolados são barrados antes da assinatura (um movimento é aceito quando a leitura seguinte confirma). Usa estados de job com write-ahead (`queued → signed → sent → confirmed`). O envelope assinado é salvo **antes** de ser enviado. |
+| **Indexador de linhagem** (`src/indexer.ts`) | Acompanha o ID de contrato atual **e todos os IDs do `history[]`**, então um redeploy não quebra a série de preços. Linhagens com mais de 5 IDs são divididas em vários filtros do `getEvents` (até 25). Marca cada evento com a versão do payload (v1/v2). |
 | **API HTTP** (`src/api.ts`) | `/health`, `/v1/prices`, `/v1/prices/latest`, `/v1/lineage`, `/v1/jobs`, `POST /v1/rounds` (com `Idempotency-Key`). |
 
 ## 🔁 Idempotência em três camadas
@@ -176,6 +178,8 @@ Fonte da verdade: [`caatinga.artifacts.json`](caatinga.artifacts.json). Saída d
 | `JUAZEIRO_NETWORK` | `testnet` | RPC e passphrase vêm do `caatinga.config.ts` |
 | `JUAZEIRO_CONTRACT` | `oracle` | nome no config/artefatos do Caatinga |
 | `JUAZEIRO_PRICE_SOURCE` | `coingecko` | `mock` para demos offline |
+| `JUAZEIRO_MAX_PRICE_AGE_MS` | `300000` | leituras do CoinGecko mais velhas que isso são rejeitadas |
+| `JUAZEIRO_MAX_DEVIATION_PCT` | `10` | um movimento maior precisa de uma leitura de confirmação antes de ser assinado |
 | `JUAZEIRO_ROUND_MS` | `30000` | o plano gratuito da CoinGecko limita rodadas mais rápidas |
 | `JUAZEIRO_RPC_URL` | — | sobrescreve o RPC, por exemplo com o proxy instável |
 | `PORT` | `8790` | |

@@ -55,6 +55,29 @@ export interface PriceEvent {
   payloadVersion: 1 | 2;
 }
 
+/** getEvents RPC limits: at most 5 contract IDs per filter and 5 filters per request. */
+const IDS_PER_FILTER = 5;
+const MAX_FILTERS = 5;
+
+/**
+ * One filter per chunk of 5 IDs, so a lineage longer than 5 is followed in full. Past 25 IDs
+ * it throws instead of dropping contracts: a silently truncated lineage would split the series.
+ */
+export function priceEventFilters(contractIds: string[]) {
+  if (contractIds.length > IDS_PER_FILTER * MAX_FILTERS) {
+    throw new ChainError(
+      `lineage has ${contractIds.length} contract ids; getEvents follows at most ${IDS_PER_FILTER * MAX_FILTERS}`,
+      "permanent"
+    );
+  }
+  const topics = [[xdr.ScVal.scvSymbol("price").toXDR("base64"), "*"]];
+  const filters = [];
+  for (let i = 0; i < contractIds.length; i += IDS_PER_FILTER) {
+    filters.push({ type: "contract" as const, contractIds: contractIds.slice(i, i + IDS_PER_FILTER), topics });
+  }
+  return filters;
+}
+
 export class Chain {
   readonly server: rpc.Server;
 
@@ -164,13 +187,7 @@ export class Chain {
     contractIds: string[],
     from: { startLedger: number } | { cursor: string }
   ): Promise<{ events: PriceEvent[]; cursor: string; latestLedger: number }> {
-    const filters = [
-      {
-        type: "contract" as const,
-        contractIds: contractIds.slice(0, 5), // RPC limit per filter
-        topics: [[xdr.ScVal.scvSymbol("price").toXDR("base64"), "*"]],
-      },
-    ];
+    const filters = priceEventFilters(contractIds);
     const res = await this.server.getEvents(
       "cursor" in from ? { filters, cursor: from.cursor, limit: 200 } : { filters, startLedger: from.startLedger, limit: 200 }
     );

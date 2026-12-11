@@ -27,9 +27,10 @@ async function main() {
   const signer = await loadSigner();
   const store = new Store(config.dbPath);
   const guard = new UpgradeGuard(registry, chain, signer.publicKey());
-  const feed = config.priceSource === "mock" ? mock() : coingecko();
+  const feed = config.priceSource === "mock" ? mock() : coingecko(config.maxPriceAgeMs);
   const relayer = new Relayer(store, chain, registry, guard, signer, feed, {
     roundMs: config.roundMs,
+    maxDeviationPct: config.maxDeviationPct,
     faultCrashAfterSign: config.faultCrashAfterSign,
   });
   const indexer = new Indexer(store, chain, registry, config.backfillLedgers);
