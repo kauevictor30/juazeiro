@@ -103,16 +103,22 @@ test("chain: a lineage longer than 5 ids is split into filters, none dropped", (
   assert.throws(() => priceEventFilters(Array.from({ length: 26 }, (_, i) => `C${i}`)), ChainError);
 });
 
-test("relayer: an envelope signed before an upgrade is rebuilt, never resent", async () => {
-  const signer = Keypair.random();
-  const oldWasm = "aa".repeat(32);
-  const codeKey = xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(oldWasm, "hex") }));
+/** A signed Soroban envelope whose footprint names `wasmHex` as the contract code. */
+function signedEnvelope(signer: Keypair, wasmHex: string): Transaction {
+  const codeKey = xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(wasmHex, "hex") }));
   const tx = new TransactionBuilder(new Account(signer.publicKey(), "1"), { fee: "100", networkPassphrase: Networks.TESTNET })
     .addOperation(Operation.bumpSequence({ bumpTo: "2" }))
     .setSorobanData(new SorobanDataBuilder().setReadOnly([codeKey]).build())
     .setTimeout(60)
     .build();
   tx.sign(signer);
+  return tx;
+}
+
+test("relayer: an envelope signed before an upgrade is rebuilt, never resent", async () => {
+  const signer = Keypair.random();
+  const oldWasm = "aa".repeat(32);
+  const tx = signedEnvelope(signer, oldWasm);
   assert.equal(envelopeWasmHash(tx), oldWasm);
 
   const sent: string[] = [];
@@ -160,6 +166,46 @@ test("relayer: an envelope signed before an upgrade is rebuilt, never resent", a
   ledger = { writable: true, contractId: "C1", onChainWasmHash: oldWasm };
   await relayer["process"](signed());
   assert.deepEqual(sent, [Buffer.from(tx.hash()).toString("hex")]);
+});
+
+test("relayer: a rebuilt round is not overtaken by the next one", async () => {
+  const signer = Keypair.random();
+  const stale = signedEnvelope(signer, "aa".repeat(32));
+  const built: number[] = [];
+  const chain = {
+    networkPassphrase: Networks.TESTNET,
+    status: async () => ({ status: "NOT_FOUND" }),
+    buildSubmit: async (_id: string, _signer: Keypair, round: number) => {
+      built.push(round);
+      throw new ChainError("stop after build", "permanent"); // enough to see the order
+    },
+  } as unknown as Chain;
+  const ledger = { writable: true, contractId: "C1", onChainWasmHash: "bb".repeat(32) };
+  const guard = { check: async () => ledger, snapshot: ledger } as unknown as UpgradeGuard;
+  const registry = { current: { contractId: "C1" } } as unknown as ArtifactRegistry;
+  const store = new Store(tmpDb());
+  const relayer = new Relayer(store, chain, registry, guard, signer, {} as PriceFeed, {
+    roundMs: 10_000,
+    maxDeviationPct: 10,
+    faultCrashAfterSign: false,
+  });
+  relayer["lastRound"] = Number.MAX_SAFE_INTEGER; // no scheduling: only the two jobs below
+
+  // Round 1 was signed for the old WASM; round 2 was queued while the upgrade happened.
+  store.enqueue("round:1", 1, 100n);
+  store.update("round:1", {
+    status: "signed",
+    contract_id: "C1",
+    tx_hash: Buffer.from(stale.hash()).toString("hex"),
+    tx_xdr: stale.toXDR(),
+    tx_max_time: Math.floor(Date.now() / 1000) + 60,
+  });
+  store.enqueue("round:2", 2, 101n);
+
+  await relayer["tick"](); // round 1 is rebuilt (re-queued): round 2 must wait
+  assert.deepEqual(built, []);
+  await relayer["tick"](); // round 1 goes first, then round 2
+  assert.deepEqual(built, [1, 2]);
 });
 
 test("price sanity: a one-off outlier is held back, a confirmed move goes through", () => {

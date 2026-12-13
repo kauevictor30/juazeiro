@@ -71,8 +71,12 @@ export class Relayer {
     this.busy = true;
     try {
       await this.scheduleRound();
+      // Strictly in round order: the contract rejects round <= last_round, so a later round that
+      // overtook a pending one (re-queued after a rebuild or a failed tx) would make it stale and
+      // leave a gap. Stop at the first job still open; the next tick starts again from it.
       for (const job of this.store.openJobs()) {
         await this.process(job);
+        if (isOpen(this.store.job(job.idem_key))) break;
       }
     } catch (err) {
       log.error("tick failed", { error: errMsg(err) });
@@ -224,6 +228,10 @@ export class Relayer {
     }
     // Still NOT_FOUND: stays "sent"; reconcile() picks it up next tick.
   }
+}
+
+function isOpen(job: Job | undefined): boolean {
+  return job?.status === "queued" || job?.status === "signed" || job?.status === "sent";
 }
 
 function errMsg(err: unknown): string {
