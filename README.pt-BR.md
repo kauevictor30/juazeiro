@@ -204,6 +204,7 @@ regressão que falha no código antigo:
 Uma execução intermediária, só com a primeira correção (`CC35I7…CKJZ`, upgrade [`168de3…0672`](https://stellar.expert/explorer/testnet/tx/168de3e9e450dc2c3fc3967bf499765bfc40f054725dfde8aba885af0db70672)), ainda perdeu o round do
 crash para o seguinte; foi assim que o bug de ordem apareceu. O log dela foi sobrescrito pela execução final. Uma
 tentativa anterior (`CDNQYH…KKRY`, deploy [`20d3b0…0ad3`](https://stellar.expert/explorer/testnet/tx/20d3b0ecd7b89606c1103fbff1762e3babd1c11fb6a966c1ac8d64dfda900ad3)) parou antes do teste porque a porta 8790 estava ocupada.
+
 ```
 15:55:53 error [relayer] FAULT INJECTION: crashing after persisting tx hash, before sending it
 15:55:54 warn  [guard] WRITES PAUSED: cannot verify on-chain WASM (Request failed with status code 503)
