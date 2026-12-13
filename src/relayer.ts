@@ -1,7 +1,7 @@
 import { TransactionBuilder, type Keypair, type Transaction } from "@stellar/stellar-sdk";
 import type { ArtifactRegistry } from "./artifacts.ts";
 import { short } from "./artifacts.ts";
-import { ChainError, type Chain } from "./chain.ts";
+import { ChainError, envelopeWasmHash, type Chain } from "./chain.ts";
 import type { UpgradeGuard } from "./guard.ts";
 import { logger } from "./log.ts";
 import { PriceSanity, type PriceFeed } from "./price-feed.ts";
@@ -183,8 +183,22 @@ export class Relayer {
       this.store.update(job.idem_key, { status: "queued", tx_hash: null, tx_xdr: null });
       return;
     }
-    log.warn(`${job.idem_key} tx ${short(hash)} not seen on-chain — resending the SAME envelope`);
     const tx = TransactionBuilder.fromXDR(job.tx_xdr, this.chain.networkPassphrase) as Transaction;
+    // The envelope is only valid for the contract and WASM it was simulated against. If an upgrade
+    // or redeploy landed since it was signed, rebuild instead of resending. The rebuild reuses the
+    // account's sequence number, so at most one of the two can land (and StaleRound backs that up).
+    const guard = await this.guard.check();
+    if (!guard.writable) return; // upgrade window or RPC trouble: keep the job, look again next tick
+    const builtFor = envelopeWasmHash(tx);
+    if (job.contract_id !== guard.contractId || builtFor !== guard.onChainWasmHash) {
+      log.warn(`${job.idem_key} tx ${short(hash)} was signed for another contract version — rebuilding`, {
+        envelope: `${short(job.contract_id ?? undefined)}@${short(builtFor)}`,
+        ledger: `${short(guard.contractId)}@${short(guard.onChainWasmHash)}`,
+      });
+      this.store.update(job.idem_key, { status: "queued", tx_hash: null, tx_xdr: null });
+      return;
+    }
+    log.warn(`${job.idem_key} tx ${short(hash)} not seen on-chain — resending the SAME envelope`);
     await this.sendAndConfirm(job.idem_key, tx);
   }
 

@@ -78,6 +78,19 @@ export function priceEventFilters(contractIds: string[]) {
   return filters;
 }
 
+/**
+ * WASM hash a signed Soroban envelope was simulated against, read from its footprint.
+ * After an in-place upgrade the contract runs other code, so that envelope would fail on-chain.
+ */
+export function envelopeWasmHash(tx: Transaction): string | undefined {
+  const env = tx.toEnvelope();
+  const ext = env.type === "envelopeTypeTx" ? env.v1.tx.ext : undefined;
+  if (ext?.type !== "sorobanData") return undefined;
+  const { readOnly, readWrite } = ext.sorobanData.resources.footprint;
+  const code = [...readOnly, ...readWrite].find((key) => key.type === "contractCode");
+  return code?.type === "contractCode" ? code.contractCode.hash.toString() : undefined;
+}
+
 export class Chain {
   readonly server: rpc.Server;
 

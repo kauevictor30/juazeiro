@@ -4,10 +4,22 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import type { AddressInfo } from "node:net";
+import {
+  Account,
+  Keypair,
+  Networks,
+  Operation,
+  SorobanDataBuilder,
+  TransactionBuilder,
+  xdr,
+  type Transaction,
+} from "@stellar/stellar-sdk";
 import { startApi } from "../src/api.ts";
 import type { ArtifactRegistry } from "../src/artifacts.ts";
-import { ChainError, priceEventFilters } from "../src/chain.ts";
-import { PriceSanity } from "../src/price-feed.ts";
+import { ChainError, envelopeWasmHash, priceEventFilters, type Chain } from "../src/chain.ts";
+import type { UpgradeGuard } from "../src/guard.ts";
+import { PriceSanity, type PriceFeed } from "../src/price-feed.ts";
+import { Relayer } from "../src/relayer.ts";
 import { withRetry } from "../src/retry.ts";
 import { Store } from "../src/store.ts";
 
@@ -89,6 +101,65 @@ test("chain: a lineage longer than 5 ids is split into filters, none dropped", (
     [ids.slice(0, 5), ids.slice(5, 10), ids.slice(10)]
   );
   assert.throws(() => priceEventFilters(Array.from({ length: 26 }, (_, i) => `C${i}`)), ChainError);
+});
+
+test("relayer: an envelope signed before an upgrade is rebuilt, never resent", async () => {
+  const signer = Keypair.random();
+  const oldWasm = "aa".repeat(32);
+  const codeKey = xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(oldWasm, "hex") }));
+  const tx = new TransactionBuilder(new Account(signer.publicKey(), "1"), { fee: "100", networkPassphrase: Networks.TESTNET })
+    .addOperation(Operation.bumpSequence({ bumpTo: "2" }))
+    .setSorobanData(new SorobanDataBuilder().setReadOnly([codeKey]).build())
+    .setTimeout(60)
+    .build();
+  tx.sign(signer);
+  assert.equal(envelopeWasmHash(tx), oldWasm);
+
+  const sent: string[] = [];
+  const chain = {
+    networkPassphrase: Networks.TESTNET,
+    status: async () => ({ status: "NOT_FOUND" }),
+    send: async (t: Transaction) => {
+      sent.push(Buffer.from(t.hash()).toString("hex"));
+      throw new ChainError("stop after send", "permanent"); // enough to know it was sent; no retries
+    },
+  } as unknown as Chain;
+  let ledger = { writable: true, contractId: "C1", onChainWasmHash: "bb".repeat(32) };
+  const guard = { check: async () => ledger } as unknown as UpgradeGuard;
+  const store = new Store(tmpDb());
+  const relayer = new Relayer(store, chain, {} as ArtifactRegistry, guard, signer, {} as PriceFeed, {
+    roundMs: 10_000,
+    maxDeviationPct: 10,
+    faultCrashAfterSign: false,
+  });
+  const signed = () => {
+    store.enqueue("round:9", 9, 100n);
+    store.update("round:9", {
+      status: "signed",
+      contract_id: "C1",
+      tx_hash: Buffer.from(tx.hash()).toString("hex"),
+      tx_xdr: tx.toXDR(),
+      tx_max_time: Math.floor(Date.now() / 1000) + 60,
+    });
+    return store.job("round:9")!;
+  };
+
+  // Ledger now runs another WASM: drop the envelope and re-simulate, nothing is sent.
+  await relayer["process"](signed());
+  assert.deepEqual(sent, []);
+  assert.equal(store.job("round:9")?.status, "queued");
+  assert.equal(store.job("round:9")?.tx_hash, null);
+
+  // Guard closed (upgrade window, RPC down): keep the envelope, send nothing.
+  ledger = { ...ledger, writable: false };
+  await relayer["process"](signed());
+  assert.deepEqual(sent, []);
+  assert.equal(store.job("round:9")?.status, "signed");
+
+  // Same contract and WASM: resend the SAME envelope (same hash, the network dedupes).
+  ledger = { writable: true, contractId: "C1", onChainWasmHash: oldWasm };
+  await relayer["process"](signed());
+  assert.deepEqual(sent, [Buffer.from(tx.hash()).toString("hex")]);
 });
 
 test("price sanity: a one-off outlier is held back, a confirmed move goes through", () => {
