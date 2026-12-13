@@ -16,7 +16,7 @@
 
 [English](README.md) · **Português**
 
-[Início rápido](#-início-rápido) · [Demo de upgrade](#-demo-upgrade-com-o-serviço-rodando) · [Tratamento de falhas](#-demo-tratamento-de-falhas) · [Contratos implantados](#-implantado-na-testnet) · [Documentação](#-documentação)
+[▶ Vídeo da demo](https://youtu.be/eaePpmIRGOk) · [Início rápido](#-início-rápido) · [Demo de upgrade](#-demo-upgrade-com-o-serviço-rodando) · [Tratamento de falhas](#-demo-tratamento-de-falhas) · [Contratos implantados](#-implantado-na-testnet) · [Documentação](#-documentação)
 
 </div>
 
@@ -51,7 +51,7 @@ flowchart LR
 | --- | --- |
 | **Registro de artefatos** (`src/artifacts.ts`) | Lê o `caatinga.artifacts.json` com o `readArtifacts` do `@caatinga/core` (com validação de schema), recarrega o arquivo a quente e só troca para um snapshot *válido* (vale o último bom). Nenhum ID de contrato fica fixo no código. |
 | **Upgrade Guard** (`src/guard.ts`) | Um disjuntor que falha fechado. Antes de cada escrita, compara o **hash do WASM on-chain** com o `wasmHash` do artefato. Se forem diferentes (upgrade em andamento) ou se não der para saber (RPC fora), as escritas pausam e as leituras continuam. Quando os dois voltam a bater, as escritas voltam sozinhas. |
-| **Relayer** (`src/relayer.ts`) | Publica XLM/USD a cada rodada. Leituras velhas e picos isolados são barrados antes da assinatura (um movimento é aceito quando a leitura seguinte confirma). Usa estados de job com write-ahead (`queued → signed → sent → confirmed`). O envelope assinado é salvo **antes** de ser enviado. |
+| **Relayer** (`src/relayer.ts`) | Publica XLM/USD a cada rodada. Leituras velhas e picos isolados são barrados antes da assinatura (um movimento é aceito quando a leitura seguinte confirma). Usa estados de job com write-ahead (`queued → signed → sent → confirmed`). O envelope assinado é salvo **antes** de ser enviado; depois de reiniciar, ele só é reenviado se o contrato e o WASM contra os quais foi simulado ainda estiverem on-chain, senão é reconstruído. Os rounds entram estritamente em ordem, então um round repetido nunca é ultrapassado. |
 | **Indexador de linhagem** (`src/indexer.ts`) | Acompanha o ID de contrato atual **e todos os IDs do `history[]`**, então um redeploy não quebra a série de preços. Linhagens com mais de 5 IDs são divididas em vários filtros do `getEvents` (até 25). Marca cada evento com a versão do payload (v1/v2). |
 | **API HTTP** (`src/api.ts`) | `/health`, `/v1/prices`, `/v1/prices/latest`, `/v1/lineage`, `/v1/jobs`, `POST /v1/rounds` (com `Idempotency-Key`). |
 
@@ -111,6 +111,11 @@ curl localhost:8790/health
 > por isso a Opção B faz o seu próprio deploy (uns 5 minutos). A Opção A não precisa de chave.
 
 ## ⏫ Demo: upgrade com o serviço rodando
+
+▶ **[Vídeo da demo (2:22)](https://youtu.be/eaePpmIRGOk)**: boot, upgrade in-place, redeploy, RPC instável/fora do ar e crash
+depois de assinar, tudo na testnet. Gravado em 2026-12-09 (`CA2HF5…6DNJ` → `CDIW43…HIVE`); o
+[teste de falha na janela de upgrade](#falha-injetada-dentro-da-janela-de-upgrade) e as duas correções vieram depois
+e estão documentados com logs próprios.
 
 <p align="center"><img src="docs/assets/demo/upgrade.gif" width="900" alt="Upgrade in-place: escritas pausam, artefatos trocam a quente, escritas voltam"></p>
 
@@ -256,10 +261,10 @@ iguais aos dos logs do serviço. Clique no hash para abrir no Stellar Expert.
 | 16:00:15 | última escrita do relayer na v1 (round 179683201) | [`0b22183996db6b0de5dd3d491ad88238b7b67061f4034d7b3117ca5c84390eaf`](https://stellar.expert/explorer/testnet/tx/0b22183996db6b0de5dd3d491ad88238b7b67061f4034d7b3117ca5c84390eaf) |
 | 16:00:20 | **`upgrade()` in-place** em `CA2HF5…6DNJ` | [`ebb47cf86b83c86ed5c38994485cfebfbee5196378dcbeb56d54d698a77ced9f`](https://stellar.expert/explorer/testnet/tx/ebb47cf86b83c86ed5c38994485cfebfbee5196378dcbeb56d54d698a77ced9f) |
 | 16:00:25 | primeira escrita do relayer na v2, mesmo contrato (round 179683202) | [`938c2376d03e7aaa97bc49b7ae42bd6bf273a6870f995bb64bf018370ba0d45d`](https://stellar.expert/explorer/testnet/tx/938c2376d03e7aaa97bc49b7ae42bd6bf273a6870f995bb64bf018370ba0d45d) |
-| 16:00:35 | **redeploy** `CDIW43…HIVE` (atual) | [`077edbff71b3a36c9bb2049838f06473d20d345141b0aa2399d579a3b47166af`](https://stellar.expert/explorer/testnet/tx/077edbff71b3a36c9bb2049838f06473d20d345141b0aa2399d579a3b47166af) |
+| 16:00:35 | **redeploy** `CDIW43…HIVE` (atual até 2026-12-13) | [`077edbff71b3a36c9bb2049838f06473d20d345141b0aa2399d579a3b47166af`](https://stellar.expert/explorer/testnet/tx/077edbff71b3a36c9bb2049838f06473d20d345141b0aa2399d579a3b47166af) |
 | 16:00:45 | primeira escrita do relayer em `CDIW43…HIVE` (round 179683204) | [`2213efc08e1009cd80a960289b06b49f80c4158ccb9200d97acbeef8ec605737`](https://stellar.expert/explorer/testnet/tx/2213efc08e1009cd80a960289b06b49f80c4158ccb9200d97acbeef8ec605737) |
 
-**Rejeições nunca chegam ao ledger.** O Horizon lista **1 transação falha** para o relayer em cerca de 7.000
+**Rejeições nunca chegam ao ledger.** O Horizon lista **1 transação falha** para o relayer em mais de 7.000
 (`include_failed=true`): [`07260c…b137`](https://stellar.expert/explorer/testnet/tx/07260ce158416611dc2201854e65b93ec8925e2d01a4785b69a1ac63e9cab137), o bug da janela de upgrade reproduzido de propósito antes da correção
 ([detalhes](#falha-injetada-dentro-da-janela-de-upgrade)). Toda rejeição acontece antes de qualquer envio, então não
 tem hash de transação:
@@ -270,12 +275,16 @@ tem hash de transação:
 | Mesma chave de idempotência, corpo diferente | API, `409` | [`failure-crash.log`](docs/evidence/failure-crash.log) linhas 25–27 |
 | Escrita com WASM on-chain ≠ artefatos (janela de upgrade) ou RPC fora | Upgrade Guard, escritas pausadas | `WRITES PAUSED` em [`upgrade-while-running.log`](docs/evidence/upgrade-while-running.log) e [`failure-rpc.log`](docs/evidence/failure-rpc.log) |
 
-Confira você mesmo (primeira página; siga `_links.next` para o resto):
+Confira você mesmo:
 
 ```bash
-curl -s "https://horizon-testnet.stellar.org/accounts/GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F/transactions?include_failed=true&limit=200" \
-  | jq '[._embedded.records[] | select(.successful == false)] | length'
+curl -s https://horizon-testnet.stellar.org/transactions/07260ce158416611dc2201854e65b93ec8925e2d01a4785b69a1ac63e9cab137 | jq .successful   # false: o bug, reproduzido antes da correção
+curl -s https://horizon-testnet.stellar.org/transactions/4c7687f584bb7a705d69c85704eb7fac197010c4e3e98ed936fa8050f79403a8 | jq .successful   # true: o mesmo cenário depois da correção
 ```
+
+Para varrer a conta inteira, pagine
+`https://horizon-testnet.stellar.org/accounts/GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F/transactions?include_failed=true&limit=200`
+seguindo `_links.next` e conte `successful == false`.
 
 ## ⚙️ Configuração
 
@@ -290,6 +299,11 @@ curl -s "https://horizon-testnet.stellar.org/accounts/GDNAHXDGXQW2DDKGAWM6SSZEW6
 | `JUAZEIRO_MAX_DEVIATION_PCT` | `10` | um movimento maior precisa de uma leitura de confirmação antes de ser assinado |
 | `JUAZEIRO_ROUND_MS` | `30000` | o plano gratuito da CoinGecko limita rodadas mais rápidas |
 | `JUAZEIRO_RPC_URL` | — | sobrescreve o RPC, por exemplo com o proxy instável |
+| `JUAZEIRO_DB` | `./data/juazeiro.db` | arquivo SQLite com jobs e eventos indexados |
+| `JUAZEIRO_GUARD_INTERVAL_MS` | `3000` | de quanto em quanto tempo o Upgrade Guard compara ledger e artefatos |
+| `JUAZEIRO_INDEXER_INTERVAL_MS` | `5000` | de quanto em quanto tempo o indexer consulta o `getEvents` |
+| `JUAZEIRO_BACKFILL_LEDGERS` | `2000` | ledgers para backfill na primeira execução |
+| `JUAZEIRO_FAULT_CRASH_AFTER_SIGN` | — | `1` encerra logo depois de assinar e salvar um envelope (só para demos de falha) |
 | `PORT` | `8790` | |
 
 ## 📚 Documentação
@@ -303,7 +317,7 @@ Os documentos abaixo estão em inglês.
 | [API.md](docs/API.md) | referência dos endpoints HTTP |
 | [SECURITY.md](docs/SECURITY.md) | gestão de chaves |
 | [FRICTION_LOG.md](docs/FRICTION_LOG.md) | log de fricções com o Caatinga + métricas de uso |
-| [DEMO.md](docs/DEMO.md) | roteiro do vídeo |
+| [DEMO.md](docs/DEMO.md) | roteiro do vídeo ([assista](https://youtu.be/eaePpmIRGOk)) |
 
 ## 📄 Licença
 

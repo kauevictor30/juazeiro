@@ -16,7 +16,7 @@
 
 **English** · [Português](README.pt-BR.md)
 
-[Quick start](#-quick-start) · [Upgrade demo](#-demo-upgrade-while-the-service-is-running) · [Failure handling](#-demo-failure-handling) · [Deployed contracts](#-deployed-on-testnet) · [Docs](#-docs)
+[▶ Demo video](https://youtu.be/eaePpmIRGOk) · [Quick start](#-quick-start) · [Upgrade demo](#-demo-upgrade-while-the-service-is-running) · [Failure handling](#-demo-failure-handling) · [Deployed contracts](#-deployed-on-testnet) · [Docs](#-docs)
 
 </div>
 
@@ -51,7 +51,7 @@ flowchart LR
 | --- | --- |
 | **Artifact registry** (`src/artifacts.ts`) | Reads `caatinga.artifacts.json` through `@caatinga/core`'s `readArtifacts` (schema-validated), hot-reloads it, and only swaps to a *valid* snapshot (last-good wins). No contract ID is hardcoded anywhere. |
 | **Upgrade Guard** (`src/guard.ts`) | A fail-closed circuit breaker. Before every write it compares the **on-chain WASM hash** with the artifact's `wasmHash`. If they differ (an upgrade is mid-flight) or it cannot tell (RPC down), writes pause and reads continue. When the two agree again, writes resume on their own. |
-| **Relayer** (`src/relayer.ts`) | Publishes XLM/USD every round. Stale readings and one-off spikes are held back before signing (a move is accepted once the next reading confirms it). Uses write-ahead job states (`queued → signed → sent → confirmed`). The signed envelope is persisted **before** it is sent. |
+| **Relayer** (`src/relayer.ts`) | Publishes XLM/USD every round. Stale readings and one-off spikes are held back before signing (a move is accepted once the next reading confirms it). Uses write-ahead job states (`queued → signed → sent → confirmed`). The signed envelope is persisted **before** it is sent; after a restart it is resent only if the contract and WASM it was simulated against are still on-chain, otherwise it is rebuilt. Rounds land strictly in order, so a retried round is never overtaken. |
 | **Lineage indexer** (`src/indexer.ts`) | Follows the current contract ID **plus every ID in `history[]`**, so a redeploy does not split the price series. Lineages longer than 5 IDs are split across `getEvents` filters (up to 25). Tags each event with its payload version (v1/v2). |
 | **HTTP API** (`src/api.ts`) | `/health`, `/v1/prices`, `/v1/prices/latest`, `/v1/lineage`, `/v1/jobs`, `POST /v1/rounds` (with `Idempotency-Key`). |
 
@@ -111,6 +111,11 @@ curl localhost:8790/health
 > so Option B deploys your own (about 5 minutes). Option A needs no key.
 
 ## ⏫ Demo: upgrade while the service is running
+
+▶ **[Video walkthrough (2:22)](https://youtu.be/eaePpmIRGOk)**: boot, in-place upgrade, redeploy, flaky/down RPC and crash after
+signing, all against testnet. Recorded on 2026-12-09 (`CA2HF5…6DNJ` → `CDIW43…HIVE`); the
+[upgrade-window fault test](#fault-injection-inside-the-upgrade-window) and its two fixes came after it and are
+documented with their own logs.
 
 <p align="center"><img src="docs/assets/demo/upgrade.gif" width="900" alt="In-place upgrade: writes pause, artifacts hot-swap, writes resume"></p>
 
@@ -257,10 +262,10 @@ the service logs. Click a hash to open it on Stellar Expert.
 | 16:00:15 | last relayer write on v1 (round 179683201) | [`0b22183996db6b0de5dd3d491ad88238b7b67061f4034d7b3117ca5c84390eaf`](https://stellar.expert/explorer/testnet/tx/0b22183996db6b0de5dd3d491ad88238b7b67061f4034d7b3117ca5c84390eaf) |
 | 16:00:20 | **in-place `upgrade()`** on `CA2HF5…6DNJ` | [`ebb47cf86b83c86ed5c38994485cfebfbee5196378dcbeb56d54d698a77ced9f`](https://stellar.expert/explorer/testnet/tx/ebb47cf86b83c86ed5c38994485cfebfbee5196378dcbeb56d54d698a77ced9f) |
 | 16:00:25 | first relayer write on v2, same contract (round 179683202) | [`938c2376d03e7aaa97bc49b7ae42bd6bf273a6870f995bb64bf018370ba0d45d`](https://stellar.expert/explorer/testnet/tx/938c2376d03e7aaa97bc49b7ae42bd6bf273a6870f995bb64bf018370ba0d45d) |
-| 16:00:35 | **redeploy** `CDIW43…HIVE` (current) | [`077edbff71b3a36c9bb2049838f06473d20d345141b0aa2399d579a3b47166af`](https://stellar.expert/explorer/testnet/tx/077edbff71b3a36c9bb2049838f06473d20d345141b0aa2399d579a3b47166af) |
+| 16:00:35 | **redeploy** `CDIW43…HIVE` (current until 2026-12-13) | [`077edbff71b3a36c9bb2049838f06473d20d345141b0aa2399d579a3b47166af`](https://stellar.expert/explorer/testnet/tx/077edbff71b3a36c9bb2049838f06473d20d345141b0aa2399d579a3b47166af) |
 | 16:00:45 | first relayer write on `CDIW43…HIVE` (round 179683204) | [`2213efc08e1009cd80a960289b06b49f80c4158ccb9200d97acbeef8ec605737`](https://stellar.expert/explorer/testnet/tx/2213efc08e1009cd80a960289b06b49f80c4158ccb9200d97acbeef8ec605737) |
 
-**Rejections never reach the ledger.** Horizon lists **1 failed transaction** for the relayer out of about 7,000
+**Rejections never reach the ledger.** Horizon lists **1 failed transaction** for the relayer out of more than 7,000
 (`include_failed=true`): [`07260c…b137`](https://stellar.expert/explorer/testnet/tx/07260ce158416611dc2201854e65b93ec8925e2d01a4785b69a1ac63e9cab137), the upgrade-window bug reproduced on purpose before it was fixed
 ([details](#fault-injection-inside-the-upgrade-window)). Every rejection happens before anything is submitted, so it
 has no transaction hash:
@@ -271,12 +276,16 @@ has no transaction hash:
 | Same idempotency key, different body | API, `409` | [`failure-crash.log`](docs/evidence/failure-crash.log) lines 25–27 |
 | Write while on-chain WASM ≠ artifacts (upgrade window) or RPC down | Upgrade Guard, writes paused | `WRITES PAUSED` in [`upgrade-while-running.log`](docs/evidence/upgrade-while-running.log) and [`failure-rpc.log`](docs/evidence/failure-rpc.log) |
 
-Check it yourself (first page; follow `_links.next` for the rest):
+Check it yourself:
 
 ```bash
-curl -s "https://horizon-testnet.stellar.org/accounts/GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F/transactions?include_failed=true&limit=200" \
-  | jq '[._embedded.records[] | select(.successful == false)] | length'
+curl -s https://horizon-testnet.stellar.org/transactions/07260ce158416611dc2201854e65b93ec8925e2d01a4785b69a1ac63e9cab137 | jq .successful   # false: the bug, reproduced before the fix
+curl -s https://horizon-testnet.stellar.org/transactions/4c7687f584bb7a705d69c85704eb7fac197010c4e3e98ed936fa8050f79403a8 | jq .successful   # true: the same scenario after the fix
 ```
+
+To scan the whole account, page through
+`https://horizon-testnet.stellar.org/accounts/GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F/transactions?include_failed=true&limit=200`
+following `_links.next` and count `successful == false`.
 
 ## ⚙️ Configuration
 
@@ -291,6 +300,11 @@ curl -s "https://horizon-testnet.stellar.org/accounts/GDNAHXDGXQW2DDKGAWM6SSZEW6
 | `JUAZEIRO_MAX_DEVIATION_PCT` | `10` | a bigger move needs a confirming reading before it is signed |
 | `JUAZEIRO_ROUND_MS` | `30000` | CoinGecko's free tier rate-limits faster rounds |
 | `JUAZEIRO_RPC_URL` | — | override, e.g. the flaky proxy |
+| `JUAZEIRO_DB` | `./data/juazeiro.db` | SQLite file for jobs and indexed events |
+| `JUAZEIRO_GUARD_INTERVAL_MS` | `3000` | how often the Upgrade Guard compares ledger and artifacts |
+| `JUAZEIRO_INDEXER_INTERVAL_MS` | `5000` | how often the indexer polls `getEvents` |
+| `JUAZEIRO_BACKFILL_LEDGERS` | `2000` | ledgers to backfill on the first start |
+| `JUAZEIRO_FAULT_CRASH_AFTER_SIGN` | — | `1` exits right after an envelope is signed and persisted (failure demos only) |
 | `PORT` | `8790` | |
 
 ## 📚 Docs
@@ -302,7 +316,7 @@ curl -s "https://horizon-testnet.stellar.org/accounts/GDNAHXDGXQW2DDKGAWM6SSZEW6
 | [API.md](docs/API.md) | HTTP endpoint reference |
 | [SECURITY.md](docs/SECURITY.md) | key management |
 | [FRICTION_LOG.md](docs/FRICTION_LOG.md) | Caatinga friction log + usage metrics |
-| [DEMO.md](docs/DEMO.md) | video script |
+| [DEMO.md](docs/DEMO.md) | video script ([watch it](https://youtu.be/eaePpmIRGOk)) |
 
 ## 📄 License
 
