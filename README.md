@@ -58,7 +58,7 @@ flowchart LR
 ## 🔁 Idempotency: three layers
 
 1. **SQLite primary key** on the idempotency key (`round:<slot>` or `api:<Idempotency-Key>`). A restart inside a slot never creates a second job.
-2. **Persisted signed envelope.** After a crash, the service asks the RPC about *that exact hash*. If the tx never landed, it resends **the same bytes**, so the network dedupes it.
+2. **Persisted signed envelope.** After a crash, the service asks the RPC about *that exact hash*. If the tx never landed, it resends **the same bytes**, so the network dedupes it. If an upgrade or redeploy landed since it was signed, it rebuilds instead ([upgrade-window faults](#fault-injection-inside-the-upgrade-window)).
 3. **The contract itself** rejects `round <= last_round` (`OracleError::StaleRound`). The relayer treats that as "already applied", not as an error to retry.
 
 Retries use exponential backoff with jitter and only apply to errors classified as retryable (transport, `TRY_AGAIN_LATER`, `txBadSeq`). Contract errors are never retried blindly.
@@ -175,14 +175,51 @@ Evidence: [`failure-rpc.log`](docs/evidence/failure-rpc.log) · [`failure-crash.
 
 API idempotency: same key + same body → `200` replay; same key + different body → `409`; no key → `400`.
 
+### Fault injection inside the upgrade window
+
+[`scripts/upgrade-window-fault.sh`](scripts/upgrade-window-fault.sh) stacks three faults inside one real `ctg upgrade`
+on testnet: the service crashes right after signing a v1 envelope, the RPC is down while the upgrade lands, then the
+RPC fails 50% of calls for 8 s. Run it yourself with `./scripts/upgrade-window-fault.sh` (needs the `deployer` and
+`backend-server` identities from the quick start).
+
+It found two bugs. Both are fixed in [`src/relayer.ts`](src/relayer.ts), each with a regression test that fails on
+the old code:
+
+| | Before the fix ([log](docs/evidence/upgrade-window-fault-before-fix.log)) | After the fix ([log](docs/evidence/upgrade-window-fault.log)) |
+| --- | --- | --- |
+| Envelope signed for v1, service back after the upgrade | resent as is → **failed on-chain** ([`07260c…b137`](https://stellar.expert/explorer/testnet/tx/07260ce158416611dc2201854e65b93ec8925e2d01a4785b69a1ac63e9cab137)) | `was signed for another contract version — rebuilding`; the v1 envelope `4e7313…eebd` never reached the network |
+| Next round, queued during the outage | overtook the pending round, which the contract then rejected as stale → **one round missing** | rounds land strictly in order: the crashed round `179717735` is confirmed on v2 ([`4c7687…03a8`](https://stellar.expert/explorer/testnet/tx/4c7687f584bb7a705d69c85704eb7fac197010c4e3e98ed936fa8050f79403a8), `payloadVersion: 2`), then `…736`, `…737` |
+| Failed transactions | 1 | 0 |
+
+| Run | Contract | `ctg upgrade` tx |
+| --- | --- | --- |
+| before the fix | `CCA7MG…TKZC` (deploy [`65dc5a…6cf1`](https://stellar.expert/explorer/testnet/tx/65dc5a42a491be9ab2ea61cb4bcd027e4bc7252aace9d4f77d6970268b7a6cf1)) | [`07b547…58d7`](https://stellar.expert/explorer/testnet/tx/07b54782bdd950c076ccb3ea0f6bf2796760de9d993da263fb6bf19e1da358d7) |
+| after the fix | `CDBBBI…HSKQ` (deploy [`882a3d…99a0`](https://stellar.expert/explorer/testnet/tx/882a3d8b6f1151edb17a8ebc78ed3861af1a8b2fab15a5988a3d99d46f2299a0)) | [`bc6760…8040`](https://stellar.expert/explorer/testnet/tx/bc6760333e69aee1bc991d8a94104270cc8c0161c6261814d335ce0030fd8040) |
+
+A middle run with only the first fix (`CC35I7…CKJZ`, upgrade [`168de3…0672`](https://stellar.expert/explorer/testnet/tx/168de3e9e450dc2c3fc3967bf499765bfc40f054725dfde8aba885af0db70672)) still lost the crashed round to the next
+one, which is how the ordering bug was found; its log was overwritten by the final run. One earlier attempt
+(`CDNQYH…KKRY`, deploy [`20d3b0…0ad3`](https://stellar.expert/explorer/testnet/tx/20d3b0ecd7b89606c1103fbff1762e3babd1c11fb6a966c1ac8d64dfda900ad3)) stopped before the test because port 8790 was taken.
+
+```
+15:55:53 error [relayer] FAULT INJECTION: crashing after persisting tx hash, before sending it
+15:55:54 warn  [guard] WRITES PAUSED: cannot verify on-chain WASM (Request failed with status code 503)
+15:55:54 warn  [relayer] recovering 1 unfinished job(s) from a previous run {"jobs":["round:179717735:signed@4e7313…eebd"]}
+15:56:03 warn  [artifacts] artifact changed — hot-swapping without restart {"wasmHash":"a1222b…b3ca -> 5cce7f…2aa5","upgradeStrategy":"in-place"}
+15:56:05 warn  [relayer] round:179717735 tx 4e7313…eebd was signed for another contract version — rebuilding {"envelope":"CDBBBI…HSKQ@a1222b…b3ca","ledger":"CDBBBI…HSKQ@5cce7f…2aa5"}
+15:56:13 info  [relayer] round:179717735 confirmed {"tx":"4c7687…03a8","ledger":6230744}
+15:56:19 info  [relayer] round:179717736 confirmed {"tx":"aff1e6…8b89","ledger":6230745}
+```
+
 ## 🌐 Deployed on testnet
 
 | | Contract ID | WASM |
 | --- | --- | --- |
-| current (v2, redeploy) | `CDIW43FYNCYOIY4RLWACG77WSIPEUSOGUKPLXX4GM7QOCP3SQIF5HIVE` | `5cce7f52…2aa5` |
+| current (v1 → v2 in-place, [upgrade-window fault test](#fault-injection-inside-the-upgrade-window)) | `CDBBBI2JYQOQWOAH7SRHV5QAQMYGVFNIXHDPQ2ZJXA7KZTVLPJ6WHSKQ` | `a1222b1d…b3ca` → `5cce7f52…2aa5` |
+| current until 2026-12-13 (v2, redeploy) | `CDIW43FYNCYOIY4RLWACG77WSIPEUSOGUKPLXX4GM7QOCP3SQIF5HIVE` | `5cce7f52…2aa5` |
 | demo video (v1 → v2 in-place) | `CA2HF5F33VULOLVIKQSZJD5IUYWODZHRDZ6GB4WUZZCFKLFYU3QM6DNJ` | `a1222b1d…b3ca` → `5cce7f52…2aa5` |
 | first run (v1 → v2 in-place) | `CALOIZUTULN4RBAT4MGPMLEHIEKDXLRBB6PHRTOI2NJ7JDXHUIV265OG` | `a1222b1d…b3ca` → `5cce7f52…2aa5` |
 | other redeploys | `CD5UUK…SQMQ`, `CDH7AO…WADE` (see [friction #9](docs/FRICTION_LOG.md)) | `5cce7f52…2aa5` |
+| other upgrade-window fault runs | `CDNQYH…KKRY`, `CCA7MG…TKZC`, `CC35I7…CKJZ` | `a1222b1d…b3ca` → `5cce7f52…2aa5` |
 
 Source of truth: [`caatinga.artifacts.json`](caatinga.artifacts.json). `ctg doctor` output: [first run](docs/evidence/doctor-first.txt) · [final run](docs/evidence/doctor-final.txt).
 
@@ -223,9 +260,10 @@ the service logs. Click a hash to open it on Stellar Expert.
 | 16:00:35 | **redeploy** `CDIW43…HIVE` (current) | [`077edbff71b3a36c9bb2049838f06473d20d345141b0aa2399d579a3b47166af`](https://stellar.expert/explorer/testnet/tx/077edbff71b3a36c9bb2049838f06473d20d345141b0aa2399d579a3b47166af) |
 | 16:00:45 | first relayer write on `CDIW43…HIVE` (round 179683204) | [`2213efc08e1009cd80a960289b06b49f80c4158ccb9200d97acbeef8ec605737`](https://stellar.expert/explorer/testnet/tx/2213efc08e1009cd80a960289b06b49f80c4158ccb9200d97acbeef8ec605737) |
 
-**Rejections never reach the ledger.** Horizon lists **0 failed transactions** for the relayer
-(`include_failed=true`, about 7,000 transactions). Every rejection happens before anything is submitted, so it has
-no transaction hash:
+**Rejections never reach the ledger.** Horizon lists **1 failed transaction** for the relayer out of about 7,000
+(`include_failed=true`): [`07260c…b137`](https://stellar.expert/explorer/testnet/tx/07260ce158416611dc2201854e65b93ec8925e2d01a4785b69a1ac63e9cab137), the upgrade-window bug reproduced on purpose before it was fixed
+([details](#fault-injection-inside-the-upgrade-window)). Every rejection happens before anything is submitted, so it
+has no transaction hash:
 
 | Rejection | Where it is caught | Evidence |
 | --- | --- | --- |

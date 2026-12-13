@@ -26,8 +26,9 @@ say() { echo "[B] $(date -u +%T) # $*" | tee -a "$LOG"; }
 run() { echo "[B] \$ $*" | tee -a "$LOG"; "$@" 2>&1 | sed -u 's/^/[B] /' | tee -a "$LOG"; }
 features() { sed -i -E "s/buildFeatures: \[[^]]*\]/buildFeatures: $1/" caatinga.config.ts; }
 # The service runs in the foreground (crash run) or in the background with its PID in $SVC.
-service() { node --import tsx src/main.ts > >(sed -u 's/^/[S] /' >>"$LOG") 2>&1; }
-service_bg() { node --import tsx src/main.ts > >(sed -u 's/^/[S] /' >>"$LOG") 2>&1 & SVC=$!; }
+# Colors are stripped so the log reads cleanly on GitHub.
+service() { node --import tsx src/main.ts > >(sed -u -e 's/\x1b\[[0-9;]*m//g' -e 's/^/[S] /' >>"$LOG") 2>&1; }
+service_bg() { node --import tsx src/main.ts > >(sed -u -e 's/\x1b\[[0-9;]*m//g' -e 's/^/[S] /' >>"$LOG") 2>&1 & SVC=$!; }
 wait_for() { # wait_for <regex> <seconds>
   for _ in $(seq "$2"); do grep -qE "$1" "$LOG" && return 0; sleep 1; done
   say "timed out waiting for /$1/"; return 1

@@ -58,7 +58,7 @@ flowchart LR
 ## 🔁 Idempotência em três camadas
 
 1. **Chave primária no SQLite** sobre a chave de idempotência (`round:<slot>` ou `api:<Idempotency-Key>`). Reiniciar dentro de um slot nunca cria um segundo job.
-2. **Envelope assinado persistido.** Depois de um crash, o serviço pergunta ao RPC sobre *aquele hash exato*. Se a tx nunca entrou, ele reenvia **os mesmos bytes**, e a rede descarta a duplicata.
+2. **Envelope assinado persistido.** Depois de um crash, o serviço pergunta ao RPC sobre *aquele hash exato*. Se a tx nunca entrou, ele reenvia **os mesmos bytes**, e a rede descarta a duplicata. Se um upgrade ou redeploy entrou depois da assinatura, ele reconstrói a tx ([falhas na janela de upgrade](#falha-injetada-dentro-da-janela-de-upgrade)).
 3. **O próprio contrato** rejeita `round <= last_round` (`OracleError::StaleRound`). O relayer trata isso como "já aplicado", não como erro para tentar de novo.
 
 As novas tentativas usam backoff exponencial com jitter e só valem para erros classificados como recuperáveis (transporte, `TRY_AGAIN_LATER`, `txBadSeq`). Erros do contrato nunca são repetidos às cegas.
@@ -175,14 +175,50 @@ Evidências: [`failure-rpc.log`](docs/evidence/failure-rpc.log) · [`failure-cra
 
 Idempotência da API: mesma chave + mesmo corpo → replay com `200`; mesma chave + corpo diferente → `409`; sem chave → `400`.
 
+### Falha injetada dentro da janela de upgrade
+
+[`scripts/upgrade-window-fault.sh`](scripts/upgrade-window-fault.sh) empilha três falhas dentro de um `ctg upgrade`
+real na testnet: o serviço cai logo depois de assinar um envelope da v1, a RPC fica fora do ar enquanto o upgrade
+entra, e depois a RPC falha 50% das chamadas por 8 s. Rode você mesmo com `./scripts/upgrade-window-fault.sh`
+(precisa das identidades `deployer` e `backend-server` do início rápido).
+
+Ele encontrou dois bugs. Os dois estão corrigidos em [`src/relayer.ts`](src/relayer.ts), cada um com um teste de
+regressão que falha no código antigo:
+
+| | Antes da correção ([log](docs/evidence/upgrade-window-fault-before-fix.log)) | Depois da correção ([log](docs/evidence/upgrade-window-fault.log)) |
+| --- | --- | --- |
+| Envelope assinado para a v1, serviço volta depois do upgrade | reenviado como estava → **falhou on-chain** ([`07260c…b137`](https://stellar.expert/explorer/testnet/tx/07260ce158416611dc2201854e65b93ec8925e2d01a4785b69a1ac63e9cab137)) | `was signed for another contract version — rebuilding`; o envelope da v1 `4e7313…eebd` nunca chegou à rede |
+| Round seguinte, enfileirado durante a queda | passou na frente do round pendente, que o contrato depois recusou como velho → **um round perdido** | os rounds entram estritamente em ordem: o round do crash `179717735` é confirmado na v2 ([`4c7687…03a8`](https://stellar.expert/explorer/testnet/tx/4c7687f584bb7a705d69c85704eb7fac197010c4e3e98ed936fa8050f79403a8), `payloadVersion: 2`), depois `…736`, `…737` |
+| Transações falhas | 1 | 0 |
+
+| Execução | Contrato | tx do `ctg upgrade` |
+| --- | --- | --- |
+| antes da correção | `CCA7MG…TKZC` (deploy [`65dc5a…6cf1`](https://stellar.expert/explorer/testnet/tx/65dc5a42a491be9ab2ea61cb4bcd027e4bc7252aace9d4f77d6970268b7a6cf1)) | [`07b547…58d7`](https://stellar.expert/explorer/testnet/tx/07b54782bdd950c076ccb3ea0f6bf2796760de9d993da263fb6bf19e1da358d7) |
+| depois da correção | `CDBBBI…HSKQ` (deploy [`882a3d…99a0`](https://stellar.expert/explorer/testnet/tx/882a3d8b6f1151edb17a8ebc78ed3861af1a8b2fab15a5988a3d99d46f2299a0)) | [`bc6760…8040`](https://stellar.expert/explorer/testnet/tx/bc6760333e69aee1bc991d8a94104270cc8c0161c6261814d335ce0030fd8040) |
+
+Uma execução intermediária, só com a primeira correção (`CC35I7…CKJZ`, upgrade [`168de3…0672`](https://stellar.expert/explorer/testnet/tx/168de3e9e450dc2c3fc3967bf499765bfc40f054725dfde8aba885af0db70672)), ainda perdeu o round do
+crash para o seguinte; foi assim que o bug de ordem apareceu. O log dela foi sobrescrito pela execução final. Uma
+tentativa anterior (`CDNQYH…KKRY`, deploy [`20d3b0…0ad3`](https://stellar.expert/explorer/testnet/tx/20d3b0ecd7b89606c1103fbff1762e3babd1c11fb6a966c1ac8d64dfda900ad3)) parou antes do teste porque a porta 8790 estava ocupada.
+```
+15:55:53 error [relayer] FAULT INJECTION: crashing after persisting tx hash, before sending it
+15:55:54 warn  [guard] WRITES PAUSED: cannot verify on-chain WASM (Request failed with status code 503)
+15:55:54 warn  [relayer] recovering 1 unfinished job(s) from a previous run {"jobs":["round:179717735:signed@4e7313…eebd"]}
+15:56:03 warn  [artifacts] artifact changed — hot-swapping without restart {"wasmHash":"a1222b…b3ca -> 5cce7f…2aa5","upgradeStrategy":"in-place"}
+15:56:05 warn  [relayer] round:179717735 tx 4e7313…eebd was signed for another contract version — rebuilding {"envelope":"CDBBBI…HSKQ@a1222b…b3ca","ledger":"CDBBBI…HSKQ@5cce7f…2aa5"}
+15:56:13 info  [relayer] round:179717735 confirmed {"tx":"4c7687…03a8","ledger":6230744}
+15:56:19 info  [relayer] round:179717736 confirmed {"tx":"aff1e6…8b89","ledger":6230745}
+```
+
 ## 🌐 Implantado na testnet
 
 | | ID do contrato | WASM |
 | --- | --- | --- |
-| atual (v2, redeploy) | `CDIW43FYNCYOIY4RLWACG77WSIPEUSOGUKPLXX4GM7QOCP3SQIF5HIVE` | `5cce7f52…2aa5` |
+| atual (v1 → v2 in-place, [teste de falha na janela de upgrade](#falha-injetada-dentro-da-janela-de-upgrade)) | `CDBBBI2JYQOQWOAH7SRHV5QAQMYGVFNIXHDPQ2ZJXA7KZTVLPJ6WHSKQ` | `a1222b1d…b3ca` → `5cce7f52…2aa5` |
+| atual até 2026-12-13 (v2, redeploy) | `CDIW43FYNCYOIY4RLWACG77WSIPEUSOGUKPLXX4GM7QOCP3SQIF5HIVE` | `5cce7f52…2aa5` |
 | vídeo da demo (v1 → v2 in-place) | `CA2HF5F33VULOLVIKQSZJD5IUYWODZHRDZ6GB4WUZZCFKLFYU3QM6DNJ` | `a1222b1d…b3ca` → `5cce7f52…2aa5` |
 | primeira execução (v1 → v2 in-place) | `CALOIZUTULN4RBAT4MGPMLEHIEKDXLRBB6PHRTOI2NJ7JDXHUIV265OG` | `a1222b1d…b3ca` → `5cce7f52…2aa5` |
 | outros redeploys | `CD5UUK…SQMQ`, `CDH7AO…WADE` (veja a [fricção #9](docs/FRICTION_LOG.md)) | `5cce7f52…2aa5` |
+| outras execuções do teste de janela de upgrade | `CDNQYH…KKRY`, `CCA7MG…TKZC`, `CC35I7…CKJZ` | `a1222b1d…b3ca` → `5cce7f52…2aa5` |
 
 Fonte da verdade: [`caatinga.artifacts.json`](caatinga.artifacts.json). Saída do `ctg doctor`: [primeira execução](docs/evidence/doctor-first.txt) · [execução final](docs/evidence/doctor-final.txt).
 
@@ -223,9 +259,10 @@ iguais aos dos logs do serviço. Clique no hash para abrir no Stellar Expert.
 | 16:00:35 | **redeploy** `CDIW43…HIVE` (atual) | [`077edbff71b3a36c9bb2049838f06473d20d345141b0aa2399d579a3b47166af`](https://stellar.expert/explorer/testnet/tx/077edbff71b3a36c9bb2049838f06473d20d345141b0aa2399d579a3b47166af) |
 | 16:00:45 | primeira escrita do relayer em `CDIW43…HIVE` (round 179683204) | [`2213efc08e1009cd80a960289b06b49f80c4158ccb9200d97acbeef8ec605737`](https://stellar.expert/explorer/testnet/tx/2213efc08e1009cd80a960289b06b49f80c4158ccb9200d97acbeef8ec605737) |
 
-**Rejeições nunca chegam ao ledger.** O Horizon lista **0 transações falhas** para o relayer
-(`include_failed=true`, cerca de 7.000 transações). Toda rejeição acontece antes de qualquer envio, então não tem
-hash de transação:
+**Rejeições nunca chegam ao ledger.** O Horizon lista **1 transação falha** para o relayer em cerca de 7.000
+(`include_failed=true`): [`07260c…b137`](https://stellar.expert/explorer/testnet/tx/07260ce158416611dc2201854e65b93ec8925e2d01a4785b69a1ac63e9cab137), o bug da janela de upgrade reproduzido de propósito antes da correção
+([detalhes](#falha-injetada-dentro-da-janela-de-upgrade)). Toda rejeição acontece antes de qualquer envio, então não
+tem hash de transação:
 
 | Rejeição | Onde é barrada | Evidência |
 | --- | --- | --- |

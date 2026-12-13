@@ -1,0 +1,143 @@
+[B] 15:51:34 # step 1: fresh v1 contract
+[B] $ npx ctg build oracle
+[B] ✔ Contract built: oracle
+[B] ℹ   WASM: ./contracts/oracle/target/wasm32v1-none/release/oracle.wasm
+[B] $ npx ctg deploy oracle --network testnet --source deployer --upgrade
+[B] ℹ Network: testnet (flag)
+[B] ✔ Deploy complete
+[B] 
+[B] ℹ [deployed] oracle
+[B] ℹ   Contract ID: CCA7MGUV35RLZQJSXGJIFXXGS5RLSQSTZSWWDFO7ZF5U7B7LXVRLTKZC
+[B] ℹ Artifacts updated: caatinga.artifacts.json
+[B] 
+[B] ℹ Bindings skipped (no frontend configured).
+[P] [flaky-rpc] proxying https://soroban-testnet.stellar.org on http://localhost:8799 (failRate=0)
+[S] (node:125907) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+[S] (Use `node --trace-warnings ...` to show where the warning was created)
+[S] 15:51:46 info  [artifacts] loaded {"contract":"oracle","contractId":"CCA7MGUV35RLZQJSXGJIFXXGS5RLSQSTZSWWDFO7ZF5U7B7LXVRLTKZC","wasmHash":"a1222b1d1c7b891199897be55119b2e0958289dccb4363e89fdce745c725b3ca"}
+[S] 15:51:46 info  [juazeiro] starting {"network":"testnet","rpc":"http://localhost:8799","contract":"oracle","signer":"GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F","priceSource":"mock:random-walk","roundMs":10000}
+[S] 15:51:47 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CCA7MG…TKZC","artifacts":"a1222b…b3ca","ledger":"a1222b…b3ca"}
+[S] 15:51:47 info  [indexer] following lineage of 7 contract id(s) {"ids":["CCA7MG…TKZC","CDNQYH…KKRY","CDIW43…HIVE","CA2HF5…6DNJ","CDH7AO…WADE","CD5UUK…SQMQ","CALOIZ…65OG"]}
+[S] 15:51:47 info  [api] listening on http://localhost:8790
+[S] 15:51:48 info  [relayer] queued round:179717710 {"price":"2988033"}
+[S] 15:51:48 info  [indexer] indexed 200 new price event(s) {"lastRound":179717204,"contractId":"CDIW43…HIVE","payloadVersion":2}
+[S] 15:51:48 info  [relayer] round:179717710 signed + persisted (write-ahead) {"tx":"156cae…8ebb","contractId":"CCA7MG…TKZC"}
+[S] 15:51:48 info  [indexer] indexed 200 new price event(s) {"lastRound":179717404,"contractId":"CDIW43…HIVE","payloadVersion":2}
+[S] 15:51:49 info  [indexer] indexed 200 new price event(s) {"lastRound":179717604,"contractId":"CDIW43…HIVE","payloadVersion":2}
+[S] 15:51:49 info  [indexer] indexed 78 new price event(s) {"lastRound":179717708,"contractId":"CDNQYH…KKRY","payloadVersion":1}
+[S] 15:51:54 info  [relayer] round:179717710 confirmed {"tx":"156cae…8ebb","ledger":6230692}
+[B] 15:51:54 # v1 is being written. step 2: crash right after signing the next round
+[S] 15:51:54 info  [juazeiro] SIGTERM received, shutting down
+[S] (node:126093) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+[S] (Use `node --trace-warnings ...` to show where the warning was created)
+[S] 15:51:56 info  [artifacts] loaded {"contract":"oracle","contractId":"CCA7MGUV35RLZQJSXGJIFXXGS5RLSQSTZSWWDFO7ZF5U7B7LXVRLTKZC","wasmHash":"a1222b1d1c7b891199897be55119b2e0958289dccb4363e89fdce745c725b3ca"}
+[S] 15:51:56 info  [juazeiro] starting {"network":"testnet","rpc":"http://localhost:8799","contract":"oracle","signer":"GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F","priceSource":"mock:random-walk","roundMs":10000}
+[S] 15:51:56 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CCA7MG…TKZC","artifacts":"a1222b…b3ca","ledger":"a1222b…b3ca"}
+[S] 15:51:56 info  [indexer] following lineage of 7 contract id(s) {"ids":["CCA7MG…TKZC","CDNQYH…KKRY","CDIW43…HIVE","CA2HF5…6DNJ","CDH7AO…WADE","CD5UUK…SQMQ","CALOIZ…65OG"]}
+[S] 15:51:56 info  [api] listening on http://localhost:8790
+[S] 15:51:57 info  [indexer] indexed 1 new price event(s) {"lastRound":179717710,"contractId":"CCA7MG…TKZC","payloadVersion":1}
+[S] 15:51:57 info  [relayer] queued round:179717711 {"price":"2977103"}
+[S] 15:51:58 info  [relayer] round:179717711 signed + persisted (write-ahead) {"tx":"07260c…b137","contractId":"CCA7MG…TKZC"}
+[S] 15:51:58 error [relayer] FAULT INJECTION: crashing after persisting tx hash, before sending it
+[B] 15:51:58 # service crashed with round:179717711 signed for v1 but never sent
+[B] 15:51:58 # step 3: RPC down, restart the service, upgrade to v2 while it is blind
+[P] [flaky-rpc] failRate=1
+[B] $ npx ctg upgrade oracle --network testnet --source deployer
+[S] (node:126133) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+[S] (Use `node --trace-warnings ...` to show where the warning was created)
+[B] ℹ Network: testnet (flag)
+[S] 15:51:59 info  [artifacts] loaded {"contract":"oracle","contractId":"CCA7MGUV35RLZQJSXGJIFXXGS5RLSQSTZSWWDFO7ZF5U7B7LXVRLTKZC","wasmHash":"a1222b1d1c7b891199897be55119b2e0958289dccb4363e89fdce745c725b3ca"}
+[S] 15:51:59 info  [juazeiro] starting {"network":"testnet","rpc":"http://localhost:8799","contract":"oracle","signer":"GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F","priceSource":"mock:random-walk","roundMs":10000}
+[P] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[P] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[P] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[S] 15:52:00 warn  [guard] WRITES PAUSED: cannot verify on-chain WASM (Request failed with status code 503) {"contractId":"CCA7MG…TKZC","artifacts":"a1222b…b3ca","ledger":"∅"}
+[S] 15:52:00 info  [indexer] following lineage of 7 contract id(s) {"ids":["CCA7MG…TKZC","CDNQYH…KKRY","CDIW43…HIVE","CA2HF5…6DNJ","CDH7AO…WADE","CD5UUK…SQMQ","CALOIZ…65OG"]}
+[S] 15:52:00 warn  [relayer] recovering 1 unfinished job(s) from a previous run {"jobs":["round:179717711:signed@07260c…b137"]}
+[S] 15:52:00 info  [api] listening on http://localhost:8790
+[P] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[P] [flaky-rpc] ✗ injected 503 for getEvents
+[P] [flaky-rpc] ✗ injected 503 for getEvents
+[P] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[P] [flaky-rpc] ✗ injected 503 for getEvents
+[P] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[P] [flaky-rpc] ✗ injected 503 for getEvents
+[S] 15:52:01 info  [relayer] queued round:179717712 {"price":"3026955"}
+[P] [flaky-rpc] ✗ injected 503 for getTransaction
+[P] [flaky-rpc] ✗ injected 503 for getEvents
+[S] 15:52:01 warn  [indexer] indexer pass failed, will retry {"error":"Request failed with status code 503"}
+[P] [flaky-rpc] ✗ injected 503 for getTransaction
+[P] [flaky-rpc] ✗ injected 503 for getTransaction
+[P] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[P] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[P] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[P] [flaky-rpc] ✗ injected 503 for getTransaction
+[P] [flaky-rpc] ✗ injected 503 for getEvents
+[P] [flaky-rpc] ✗ injected 503 for getEvents
+[P] [flaky-rpc] ✗ injected 503 for getEvents
+[P] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[P] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[P] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[P] [flaky-rpc] ✗ injected 503 for getEvents
+[P] [flaky-rpc] ✗ injected 503 for getTransaction
+[S] 15:52:07 warn  [relayer] round:179717711 will retry on next tick {"attempts":2,"error":"Request failed with status code 503"}
+[B] ✔ Upgrade complete
+[B] ℹ Contract: oracle
+[B] ℹ Contract ID: CCA7MGUV35RLZQJSXGJIFXXGS5RLSQSTZSWWDFO7ZF5U7B7LXVRLTKZC
+[B] ℹ WASM hash: 5cce7f52123159bcc2d8d0113f7d0267b87a2d1c62e4a7c8feecfead08ed2aa5
+[B] ℹ Artifacts updated: /home/kauevictor30/caatinga_bouties/juazeiro/caatinga.artifacts.json
+[B] 15:52:08 # step 4: RPC flaky (50%) for 8 s, then back up
+[P] [flaky-rpc] failRate=0.5
+[S] 15:52:08 warn  [artifacts] artifact changed — hot-swapping without restart {"contractId":"CCA7MG…TKZC -> CCA7MG…TKZC","wasmHash":"a1222b…b3ca -> 5cce7f…2aa5","upgradeStrategy":"in-place"}
+[S] 15:52:08 info  [guard] WRITES ENABLED: ledger matches artifacts {"contractId":"CCA7MG…TKZC","artifacts":"5cce7f…2aa5","ledger":"5cce7f…2aa5"}
+[S] 15:52:08 warn  [relayer] round:179717711 tx 07260c…b137 not seen on-chain — resending the SAME envelope
+[P] [flaky-rpc] ✗ injected 503 for sendTransaction
+[S] 15:52:08 warn  [relayer] round:179717711 send retry 1 in 384ms {"error":"Request failed with status code 503"}
+[P] [flaky-rpc] ✗ injected 503 for sendTransaction
+[S] 15:52:08 warn  [relayer] round:179717711 send retry 2 in 501ms {"error":"Request failed with status code 503"}
+[P] [flaky-rpc] ✗ injected 503 for sendTransaction
+[S] 15:52:09 warn  [relayer] round:179717711 send retry 3 in 1071ms {"error":"Request failed with status code 503"}
+[P] [flaky-rpc] ✗ injected 503 for sendTransaction
+[S] 15:52:10 warn  [relayer] round:179717711 send retry 4 in 1400ms {"error":"Request failed with status code 503"}
+[P] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[S] 15:52:13 warn  [relayer] round:179717711 tx failed on-chain — will re-simulate {"tx":"07260c…b137"}
+[S] 15:52:14 info  [relayer] round:179717712 signed + persisted (write-ahead) {"tx":"63fab7…3e0d","contractId":"CCA7MG…TKZC"}
+[P] [flaky-rpc] ✗ injected 503 for sendTransaction
+[S] 15:52:14 warn  [relayer] round:179717712 send retry 1 in 88ms {"error":"Request failed with status code 503"}
+[P] [flaky-rpc] ✗ injected 503 for sendTransaction
+[S] 15:52:15 warn  [relayer] round:179717712 send retry 2 in 518ms {"error":"Request failed with status code 503"}
+[P] [flaky-rpc] ✗ injected 503 for getEvents
+[P] [flaky-rpc] ✗ injected 503 for getLedgerEntries
+[P] [flaky-rpc] ✗ injected 503 for getEvents
+[P] [flaky-rpc] ✗ injected 503 for sendTransaction
+[S] 15:52:15 warn  [relayer] round:179717712 send retry 3 in 955ms {"error":"Request failed with status code 503"}
+[P] [flaky-rpc] failRate=0
+[B] 15:52:16 # step 5: wait for round:179717711 to settle
+[S] 15:52:18 info  [relayer] round:179717712 confirmed {"tx":"63fab7…3e0d","ledger":6230697}
+[S] 15:52:19 info  [relayer] queued round:179717713 {"price":"3020613"}
+[S] 15:52:19 info  [relayer] round:179717711 already on-chain (contract rejected replay) — marked done
+[S] 15:52:20 info  [relayer] round:179717713 signed + persisted (write-ahead) {"tx":"d34757…2ee0","contractId":"CCA7MG…TKZC"}
+[S] 15:52:20 info  [indexer] indexed 1 new price event(s) {"lastRound":179717712,"contractId":"CCA7MG…TKZC","payloadVersion":2}
+[S] 15:52:23 info  [relayer] round:179717713 confirmed {"tx":"d34757…2ee0","ledger":6230698}
+[S] 15:52:24 info  [relayer] queued round:179717714 {"price":"3021858"}
+[S] 15:52:24 info  [relayer] round:179717714 signed + persisted (write-ahead) {"tx":"5d015a…7ca9","contractId":"CCA7MG…TKZC"}
+[S] 15:52:25 info  [indexer] indexed 1 new price event(s) {"lastRound":179717713,"contractId":"CCA7MG…TKZC","payloadVersion":2}
+[S] 15:52:28 info  [relayer] round:179717714 confirmed {"tx":"5d015a…7ca9","ledger":6230699}
+[S] 15:52:30 info  [relayer] queued round:179717715 {"price":"3013355"}
+[S] 15:52:30 info  [indexer] indexed 1 new price event(s) {"lastRound":179717714,"contractId":"CCA7MG…TKZC","payloadVersion":2}
+[S] 15:52:31 info  [relayer] round:179717715 signed + persisted (write-ahead) {"tx":"4689a1…0708","contractId":"CCA7MG…TKZC"}
+[S] 15:52:33 info  [relayer] round:179717715 confirmed {"tx":"4689a1…0708","ledger":6230700}
+[S] 15:52:35 info  [indexer] indexed 1 new price event(s) {"lastRound":179717715,"contractId":"CCA7MG…TKZC","payloadVersion":2}
+[S] 15:52:40 info  [relayer] queued round:179717716 {"price":"2988476"}
+[S] 15:52:41 info  [relayer] round:179717716 signed + persisted (write-ahead) {"tx":"cc9a76…924c","contractId":"CCA7MG…TKZC"}
+[S] 15:52:43 info  [relayer] round:179717716 confirmed {"tx":"cc9a76…924c","ledger":6230702}
+[S] 15:52:45 info  [juazeiro] SIGTERM received, shutting down
+[B] 15:52:45 # jobs table (one row per round, so no duplicates are possible by key):
+[B] {"idem_key":"round:179717710","status":"confirmed","contract_id":"CCA7MGUV35RLZQJSXGJIFXXGS5RLSQSTZSWWDFO7ZF5U7B7LXVRLTKZC","tx_hash":"156cae6bdef755b9b3666b9921d95138b22ce155d52a423158bd361fa8368ebb","attempts":1,"last_error":null}
+[B] {"idem_key":"round:179717711","status":"already-applied","contract_id":"CCA7MGUV35RLZQJSXGJIFXXGS5RLSQSTZSWWDFO7ZF5U7B7LXVRLTKZC","tx_hash":null,"attempts":2,"last_error":null}
+[B] {"idem_key":"round:179717712","status":"confirmed","contract_id":"CCA7MGUV35RLZQJSXGJIFXXGS5RLSQSTZSWWDFO7ZF5U7B7LXVRLTKZC","tx_hash":"63fab714e18f2fcfc28ca3dd156316e443ce58e12a83cb31b436273c8aca3e0d","attempts":1,"last_error":null}
+[B] {"idem_key":"round:179717713","status":"confirmed","contract_id":"CCA7MGUV35RLZQJSXGJIFXXGS5RLSQSTZSWWDFO7ZF5U7B7LXVRLTKZC","tx_hash":"d34757dae0cd2693b0419956d46d90f167d9a3e8cb3c99e4744669e2880c2ee0","attempts":1,"last_error":null}
+[B] {"idem_key":"round:179717714","status":"confirmed","contract_id":"CCA7MGUV35RLZQJSXGJIFXXGS5RLSQSTZSWWDFO7ZF5U7B7LXVRLTKZC","tx_hash":"5d015ae95d89ce70d681c19c7dae7fed31c5e062a4b7d27acc5dfa87fee87ca9","attempts":1,"last_error":null}
+[B] {"idem_key":"round:179717715","status":"confirmed","contract_id":"CCA7MGUV35RLZQJSXGJIFXXGS5RLSQSTZSWWDFO7ZF5U7B7LXVRLTKZC","tx_hash":"4689a139386ab98f966fb7e0ca4201c5a6ade93b1058f86705c8aa5682240708","attempts":1,"last_error":null}
+[B] {"idem_key":"round:179717716","status":"confirmed","contract_id":"CCA7MGUV35RLZQJSXGJIFXXGS5RLSQSTZSWWDFO7ZF5U7B7LXVRLTKZC","tx_hash":"cc9a76632f0421b020d678f143e427f4d11a75eeff65b7c4896b7b980561924c","attempts":1,"last_error":null}
+[B] 15:52:45 # done; full log in docs/evidence/upgrade-window-fault-before-fix.log

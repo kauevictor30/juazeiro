@@ -80,7 +80,14 @@ sent ── poll getTransaction
 
 `reconcile()` handles jobs found in `signed`/`sent` after a restart. If the hash is on-chain, the job is
 done. If not, and the tx has not expired, it resends the stored envelope (same hash, so the network
-dedupes it). If it has expired, it rebuilds from `queued`.
+dedupes it). If it has expired, it rebuilds from `queued`. Before a resend it asks the guard: while writes are
+paused it waits, and if the envelope's contract or WASM (read from its footprint) differs from the ledger, an
+upgrade or redeploy landed after signing, so it rebuilds instead of sending a tx that would fail on-chain.
+
+Open jobs are processed strictly in round order, and a pass stops at the first job that is still open. The contract
+rejects `round <= last_round`, so a later round overtaking a re-queued one would leave a gap in the series.
+Both rules came out of [`scripts/upgrade-window-fault.sh`](../scripts/upgrade-window-fault.sh); see the
+[README](../README.md#fault-injection-inside-the-upgrade-window).
 
 ## Design decisions
 
