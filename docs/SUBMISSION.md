@@ -8,7 +8,7 @@ Latam Caatinga Bounties: **Backend, Automation & Agents**. Each requirement is m
 | --- | --- |
 | Deploy at least one Soroban contract using Caatinga | `ctg deploy oracle`: [`caatinga.config.ts`](../caatinga.config.ts), [`caatinga.artifacts.json`](../caatinga.artifacts.json) |
 | Resolve contract IDs from Caatinga artifacts, not hardcoded | [`src/artifacts.ts`](../src/artifacts.ts) (`readArtifacts` from `@caatinga/core`); the network comes from `loadConfig` in [`src/main.ts`](../src/main.ts) |
-| Continued operation after a contract upgrade | In-place and redeploy, both while running: [`evidence/upgrade-while-running.log`](evidence/upgrade-while-running.log) |
+| Continued operation after a contract upgrade | In-place and redeploy, both while running: [`evidence/upgrade-while-running.log`](evidence/upgrade-while-running.log). Every deploy, upload, `upgrade()` and the relayer writes around them, with full tx hashes: [README › On-chain transactions](../README.md#on-chain-transactions) |
 | Error handling, retries and idempotency | [`src/retry.ts`](../src/retry.ts), [`src/chain.ts`](../src/chain.ts) (error classes), [`src/relayer.ts`](../src/relayer.ts) (write-ahead + reconcile), [ARCHITECTURE.md](ARCHITECTURE.md#write-path-one-round) |
 | Secure key management, no committed secrets | [SECURITY.md](SECURITY.md), [`.env.example`](../.env.example), [`.gitignore`](../.gitignore) |
 | Runnable backend service | `npm start`: [README quick start](../README.md#quick-start) |
@@ -33,7 +33,7 @@ Latam Caatinga Bounties: **Backend, Automation & Agents**. Each requirement is m
 | `ctg doctor` output, first and final run | [`evidence/doctor-first.txt`](evidence/doctor-first.txt) · [`evidence/doctor-final.txt`](evidence/doctor-final.txt) |
 | Usage metrics (time to first deploy, commands, versions, template) | [FRICTION_LOG.md › Usage metrics](FRICTION_LOG.md#usage-metrics) |
 | Testnet only, deployed through Caatinga, artifacts never hand-edited | Every artifact change was written by `ctg deploy` / `ctg upgrade` and committed unmodified. `git log -- caatinga.artifacts.json` lists the 4 commits that touched it, each entry carries the fields Caatinga writes (`caatingaVersion`, `checksum`, `history`), and the last upgrade and redeploy were recorded live in [`evidence/demo-recording.log`](evidence/demo-recording.log). Git shows what changed, not which tool wrote it, so this is our statement rather than a proof |
-| Tests | `npm test`: 3 contract tests × 2 feature sets + 8 service tests |
+| Tests | `npm test`: 3 contract tests × 2 feature sets + 9 service tests. [CI](https://github.com/kauevictor30/juazeiro/actions/workflows/ci.yml) runs `npm run typecheck` and `npm test` on every push |
 
 ## Before submitting
 

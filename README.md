@@ -186,6 +186,60 @@ API idempotency: same key + same body → `200` replay; same key + different bod
 
 Source of truth: [`caatinga.artifacts.json`](caatinga.artifacts.json). `ctg doctor` output: [first run](docs/evidence/doctor-first.txt) · [final run](docs/evidence/doctor-final.txt).
 
+> [!NOTE]
+> The final `ctg doctor` shows `✗ oracle — bindings unknown`. **This is expected:** Juazeiro is backend-only,
+> has no `frontend` section and never generates TypeScript bindings (the service builds its calls with
+> `@stellar/stellar-sdk`). Every other check passes. Side effect: `ctg doctor --strict` exits with `1` on
+> this project, so CI does not run it. See [friction #8](docs/FRICTION_LOG.md#8-doctor-reports-bindings-unknown-on-a-backend-only-project).
+
+### On-chain transactions
+
+Every step on 2026-12-09, testnet. Deployer/admin `GCD7NL…FHJ`, relayer `GDNAHX…YY3F`. Times are UTC and match
+the service logs. Click a hash to open it on Stellar Expert.
+
+**First run** (in-place upgrade + redeploy while running, [`upgrade-while-running.log`](docs/evidence/upgrade-while-running.log)):
+
+| UTC | Step | Transaction |
+| --- | --- | --- |
+| 13:39:25 | upload v1 WASM `a1222b…b3ca` | [`11fbfe175984981316adcc89652203e2b3daf4fc1ccb60accf0fcdf1d3ea2408`](https://stellar.expert/explorer/testnet/tx/11fbfe175984981316adcc89652203e2b3daf4fc1ccb60accf0fcdf1d3ea2408) |
+| 13:39:30 | deploy `CALOIZ…65OG` (v1) | [`e0c8bb0e2e9310323f6b95477310ae806ed286a91cdd27b294f563ed7beaf82a`](https://stellar.expert/explorer/testnet/tx/e0c8bb0e2e9310323f6b95477310ae806ed286a91cdd27b294f563ed7beaf82a) |
+| 13:49:25 | last relayer write on v1 (round 179682416) | [`990c5efdb903270e906999fb2c7d0c3091e25e75363faf8d07d2ca092fdcdf7b`](https://stellar.expert/explorer/testnet/tx/990c5efdb903270e906999fb2c7d0c3091e25e75363faf8d07d2ca092fdcdf7b) |
+| 13:49:50 | upload v2 WASM `5cce7f…2aa5` | [`029eb05e8e7f52bbd0e7112d7bd7775d12eb61e78b2a1139cf71e0894e2ebc27`](https://stellar.expert/explorer/testnet/tx/029eb05e8e7f52bbd0e7112d7bd7775d12eb61e78b2a1139cf71e0894e2ebc27) |
+| 13:49:55 | **in-place `upgrade()`** on `CALOIZ…65OG` | [`e1f192367426f7b6ce025d8dc2ff7ed3e1e5c3f2696c138f1ae058dc507a5fc3`](https://stellar.expert/explorer/testnet/tx/e1f192367426f7b6ce025d8dc2ff7ed3e1e5c3f2696c138f1ae058dc507a5fc3) |
+| 13:50:35 | first relayer write on v2, same contract (round 179682423) | [`3990d7cae7daf67bb8e6e5abd83d52d57a79d1bead1876fcee06328ff7a4b8ed`](https://stellar.expert/explorer/testnet/tx/3990d7cae7daf67bb8e6e5abd83d52d57a79d1bead1876fcee06328ff7a4b8ed) |
+| 13:51:15 | **redeploy** `CD5UUK…SQMQ` | [`e6ddb503ce541b38ae69a57fd1db271e8f634c78d5679b56a30bd34c7ddfc949`](https://stellar.expert/explorer/testnet/tx/e6ddb503ce541b38ae69a57fd1db271e8f634c78d5679b56a30bd34c7ddfc949) |
+| 13:51:25 | first relayer write on `CD5UUK…SQMQ` (round 179682428) | [`7efa5d4b6b774aecbb3a63ffa264c6e5332517a68f355e3fe42859845f598a3f`](https://stellar.expert/explorer/testnet/tx/7efa5d4b6b774aecbb3a63ffa264c6e5332517a68f355e3fe42859845f598a3f) |
+| 13:55:10 | crash recovery: the envelope signed before the crash, resent with the same hash (round 179682449, [`failure-crash.log`](docs/evidence/failure-crash.log)) | [`5da0046a45adff47a352a49ee08377cd21d5240f11cdaa2fcc1586e226afd17e`](https://stellar.expert/explorer/testnet/tx/5da0046a45adff47a352a49ee08377cd21d5240f11cdaa2fcc1586e226afd17e) |
+
+**Demo video run** ([`demo-recording.log`](docs/evidence/demo-recording.log)). Both WASMs were already uploaded, so no upload transactions:
+
+| UTC | Step | Transaction |
+| --- | --- | --- |
+| 15:58:05 | redeploy `CDH7AO…WADE`, stale v2 WASM by mistake ([friction #9](docs/FRICTION_LOG.md#9-deploy---upgrade-ships-a-stale-wasm-after-a-buildfeatures-change)) | [`0257a8e1de038f86c57f9df4e91912167b8f48c41b5bd2969c7c55f5a6599931`](https://stellar.expert/explorer/testnet/tx/0257a8e1de038f86c57f9df4e91912167b8f48c41b5bd2969c7c55f5a6599931) |
+| 15:58:35 | redeploy `CA2HF5…6DNJ` (v1) | [`68ae6bb0f3f21c356499e5da6dfbc179f176f6731975b5766034b0dbf05c8d96`](https://stellar.expert/explorer/testnet/tx/68ae6bb0f3f21c356499e5da6dfbc179f176f6731975b5766034b0dbf05c8d96) |
+| 16:00:15 | last relayer write on v1 (round 179683201) | [`0b22183996db6b0de5dd3d491ad88238b7b67061f4034d7b3117ca5c84390eaf`](https://stellar.expert/explorer/testnet/tx/0b22183996db6b0de5dd3d491ad88238b7b67061f4034d7b3117ca5c84390eaf) |
+| 16:00:20 | **in-place `upgrade()`** on `CA2HF5…6DNJ` | [`ebb47cf86b83c86ed5c38994485cfebfbee5196378dcbeb56d54d698a77ced9f`](https://stellar.expert/explorer/testnet/tx/ebb47cf86b83c86ed5c38994485cfebfbee5196378dcbeb56d54d698a77ced9f) |
+| 16:00:25 | first relayer write on v2, same contract (round 179683202) | [`938c2376d03e7aaa97bc49b7ae42bd6bf273a6870f995bb64bf018370ba0d45d`](https://stellar.expert/explorer/testnet/tx/938c2376d03e7aaa97bc49b7ae42bd6bf273a6870f995bb64bf018370ba0d45d) |
+| 16:00:35 | **redeploy** `CDIW43…HIVE` (current) | [`077edbff71b3a36c9bb2049838f06473d20d345141b0aa2399d579a3b47166af`](https://stellar.expert/explorer/testnet/tx/077edbff71b3a36c9bb2049838f06473d20d345141b0aa2399d579a3b47166af) |
+| 16:00:45 | first relayer write on `CDIW43…HIVE` (round 179683204) | [`2213efc08e1009cd80a960289b06b49f80c4158ccb9200d97acbeef8ec605737`](https://stellar.expert/explorer/testnet/tx/2213efc08e1009cd80a960289b06b49f80c4158ccb9200d97acbeef8ec605737) |
+
+**Rejections never reach the ledger.** Horizon lists **0 failed transactions** for the relayer
+(`include_failed=true`, about 7,000 transactions). Every rejection happens before anything is submitted, so it has
+no transaction hash:
+
+| Rejection | Where it is caught | Evidence |
+| --- | --- | --- |
+| Replayed round (`api:demo-1` sent again after a crash) | contract, during simulation | [`failure-crash.log`](docs/evidence/failure-crash.log) line 34: `contract rejected replay — marked done` |
+| Same idempotency key, different body | API, `409` | [`failure-crash.log`](docs/evidence/failure-crash.log) lines 25–27 |
+| Write while on-chain WASM ≠ artifacts (upgrade window) or RPC down | Upgrade Guard, writes paused | `WRITES PAUSED` in [`upgrade-while-running.log`](docs/evidence/upgrade-while-running.log) and [`failure-rpc.log`](docs/evidence/failure-rpc.log) |
+
+Check it yourself (first page; follow `_links.next` for the rest):
+
+```bash
+curl -s "https://horizon-testnet.stellar.org/accounts/GDNAHXDGXQW2DDKGAWM6SSZEW6LNDEZCKZDDZUIFXL7B3ZUQKOZYYY3F/transactions?include_failed=true&limit=200" \
+  | jq '[._embedded.records[] | select(.successful == false)] | length'
+```
+
 ## ⚙️ Configuration
 
 | Env | Default | |
