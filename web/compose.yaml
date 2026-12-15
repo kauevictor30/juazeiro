@@ -1,0 +1,9 @@
+# Always-on dashboard at http://juazeiro.local:5180 (needs "127.0.0.1 juazeiro.local" in /etc/hosts).
+services:
+  web:
+    build: .
+    ports:
+      - "127.0.0.1:5180:80"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
