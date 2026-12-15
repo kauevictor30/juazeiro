@@ -37,7 +37,7 @@ export function App() {
           <PriceChart events={prices.data} />
           <LineageCard lineage={lineage.data} />
           <JobsTable jobs={jobs.data} />
-          <SubmitRoundForm />
+          <SubmitRoundForm readOnly={health.data?.guard === null} />
         </main>
       </div>
     </>

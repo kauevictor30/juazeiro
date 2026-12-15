@@ -21,6 +21,27 @@ export function GuardCard({ health, now }: { health: Health | undefined; now: nu
     );
   }
   const { guard } = health;
+  if (!guard) {
+    return (
+      <Card title="Upgrade Guard" id="guard-title" className="hero hero-readonly">
+        <p className="hero-state hero-state-readonly" role="status">
+          READ-ONLY
+        </p>
+        <p className="hero-reason">
+          This instance indexes and serves the price feed but holds no signer, so it never writes on-chain and the
+          guard is not running. The relayer instance publishes the rounds shown below.
+        </p>
+        <div className="hash-grid">
+          <HashRow label="Artifact wasmHash" hash={health.contract.wasmHash} mismatch={false} />
+        </div>
+        <p className="meta">
+          <span>Reads: {health.reads}</span>
+          <span>Writes: {health.writes}</span>
+          <span>Indexer ledger: {health.indexer.latestLedger.toLocaleString("en-US")}</span>
+        </p>
+      </Card>
+    );
+  }
   const mismatch = guard.onChainWasmHash !== guard.artifactWasmHash;
   const state = guard.writable ? "ok" : "paused";
 

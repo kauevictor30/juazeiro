@@ -13,9 +13,9 @@ export interface GuardSnapshot {
 
 export interface Health {
   status: "ok" | "degraded";
-  writes: "enabled" | "paused";
+  writes: "enabled" | "paused" | "disabled (read-only)";
   reads: "enabled";
-  guard: GuardSnapshot;
+  guard: GuardSnapshot | null; // null when the backend runs with JUAZEIRO_READ_ONLY=1 (no signer, no guard)
   contract: { name: string; network: string; contractId: string; wasmHash: string; upgradeStrategy: string };
   indexer: { latestLedger: number };
 }

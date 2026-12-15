@@ -15,12 +15,14 @@ function describe(o: SubmitOutcome): { tone: "ok" | "warn" | "err"; title: strin
       return { tone: "err", title: "409 Conflict", detail: "This Idempotency-Key was already used with a different round/price. Generate a new key." };
     case 400:
       return { tone: "err", title: "400 Bad request", detail: o.body.error ?? "Invalid request." };
+    case 503:
+      return { tone: "warn", title: "503 Read-only", detail: "This instance has no signer and does not submit rounds." };
     default:
       return { tone: "err", title: `${o.status} Unexpected`, detail: o.body.error ?? "Unexpected response." };
   }
 }
 
-export function SubmitRoundForm() {
+export function SubmitRoundForm({ readOnly }: { readOnly: boolean }) {
   const uid = useId();
   const [round, setRound] = useState("");
   const [price, setPrice] = useState("");
@@ -32,7 +34,7 @@ export function SubmitRoundForm() {
   const keyValid = IDEMPOTENCY_KEY_RE.test(key);
   const roundValid = /^[1-9]\d{0,15}$/.test(round) && Number.isSafeInteger(Number(round));
   const priceValid = /^[1-9]\d{0,30}$/.test(price);
-  const canSubmit = keyValid && roundValid && priceValid && !busy;
+  const canSubmit = !readOnly && keyValid && roundValid && priceValid && !busy;
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -53,6 +55,11 @@ export function SubmitRoundForm() {
 
   return (
     <Card title="Submit round" id="submit-title">
+      {readOnly && (
+        <p className="muted">
+          Disabled on this public read-only instance. Run Juazeiro with a signer to submit rounds (see the README).
+        </p>
+      )}
       <form onSubmit={onSubmit} className="form" noValidate>
         <div className="field">
           <label htmlFor={`${uid}-round`}>Round</label>
