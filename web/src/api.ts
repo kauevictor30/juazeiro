@@ -1,0 +1,109 @@
+// Types mirror the responses of src/api.ts, src/store.ts, src/guard.ts and src/artifacts.ts in the backend.
+
+export type JobStatus = "queued" | "signed" | "sent" | "confirmed" | "already-applied" | "failed";
+
+export interface GuardSnapshot {
+  writable: boolean;
+  reason: string;
+  contractId: string;
+  artifactWasmHash: string;
+  onChainWasmHash?: string; // omitted when the RPC check failed (src/guard.ts)
+  checkedAt: string;
+}
+
+export interface Health {
+  status: "ok" | "degraded";
+  writes: "enabled" | "paused";
+  reads: "enabled";
+  guard: GuardSnapshot;
+  contract: { name: string; network: string; contractId: string; wasmHash: string; upgradeStrategy: string };
+  indexer: { latestLedger: number };
+}
+
+export interface PriceEvent {
+  id: string;
+  contract_id: string;
+  round: number;
+  price: string; // integer string, 7 decimals
+  emitted_at: number | null;
+  payload_version: 1 | 2;
+  ledger: number;
+  ledger_closed_at: string;
+  tx_hash: string;
+}
+
+export interface LineageMember {
+  contractId: string;
+  wasmHash: string;
+  deployedAt?: string;
+  supersededAt?: string;
+  reason?: string;
+  upgradeType: string;
+  current: boolean;
+  indexedEvents: number;
+}
+
+export interface Lineage {
+  contract: string;
+  network: string;
+  members: LineageMember[];
+}
+
+export interface Job {
+  idem_key: string;
+  round: number;
+  price: string;
+  status: JobStatus;
+  contract_id: string | null;
+  tx_hash: string | null;
+  tx_max_time: number | null;
+  attempts: number;
+  last_error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(path, { signal, headers: { accept: "application/json" } });
+  if (!res.ok) throw new HttpError(res.status, `${path} responded ${res.status}`);
+  return (await res.json()) as T;
+}
+
+export const fetchHealth = (s?: AbortSignal) => getJson<Health>("/health", s);
+export const fetchPrices = async (s?: AbortSignal) => (await getJson<{ items: PriceEvent[] }>("/v1/prices?limit=100", s)).items;
+export const fetchLineage = (s?: AbortSignal) => getJson<Lineage>("/v1/lineage", s);
+export const fetchJobs = async (s?: AbortSignal) => (await getJson<{ items: Job[] }>("/v1/jobs?limit=20", s)).items;
+
+/** Resolves to null on 404 `no_prices_indexed_yet` (empty state, not an error). */
+export async function fetchLatestPrice(s?: AbortSignal): Promise<PriceEvent | null> {
+  try {
+    return await getJson<PriceEvent>("/v1/prices/latest", s);
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+export interface SubmitOutcome {
+  status: number;
+  body: { replayed?: boolean; job?: Job; error?: string };
+}
+
+export async function submitRound(idempotencyKey: string, round: number, price: string): Promise<SubmitOutcome> {
+  const res = await fetch("/v1/rounds", {
+    method: "POST",
+    headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
+    body: JSON.stringify({ round, price }),
+  });
+  const body = (await res.json().catch(() => ({ error: "non_json_response" }))) as SubmitOutcome["body"];
+  return { status: res.status, body };
+}
