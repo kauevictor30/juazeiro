@@ -65,6 +65,7 @@ async function main() {
     writes,
     contract: config.contract,
     network: config.network,
+    webDir: config.webDir,
   });
 
   const shutdown = (signal: string) => {

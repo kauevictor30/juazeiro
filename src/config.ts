@@ -31,6 +31,8 @@ export const config = {
   backfillLedgers: num("JUAZEIRO_BACKFILL_LEDGERS", 2_000),
   /** Indexer + API only: no signer is loaded and nothing is written on-chain. */
   readOnly: process.env.JUAZEIRO_READ_ONLY === "1",
+  /** Optional: serve the built dashboard (e.g. ./web/dist) from the same port as the API. */
+  webDir: process.env.JUAZEIRO_WEB_DIR ? path.resolve(process.env.JUAZEIRO_WEB_DIR) : undefined,
   /** Failure injection for the demo: exit right after the tx hash is persisted, before send. */
   faultCrashAfterSign: process.env.JUAZEIRO_FAULT_CRASH_AFTER_SIGN === "1",
 };

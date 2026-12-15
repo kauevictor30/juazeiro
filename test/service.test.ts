@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -242,6 +242,40 @@ test("api: read-only mode serves reads and refuses rounds with 503", async () =>
     assert.equal((await round.json()).error, "read_only_mode");
 
     assert.equal((await fetch(`${base}/v1/lineage`)).status, 200);
+  } finally {
+    server.close();
+  }
+});
+
+test("api: serves the dashboard build without shadowing the API or escaping webDir", async () => {
+  const outer = mkdtempSync(path.join(tmpdir(), "juazeiro-web-"));
+  const webDir = path.join(outer, "dist");
+  mkdirSync(webDir);
+  writeFileSync(path.join(webDir, "index.html"), "<!doctype html><title>dash</title>");
+  writeFileSync(path.join(outer, "secret.txt"), "do not serve"); // sibling of webDir, must stay unreachable
+  const registry = {
+    current: { contractId: "CTEST", wasmHash: "abc", upgradeStrategy: "in-place" },
+    lineage: () => [],
+  } as unknown as ArtifactRegistry;
+  const server = startApi(0, { store: new Store(tmpDb()), registry, contract: "oracle", network: "testnet", webDir });
+  await new Promise((resolve) => server.once("listening", resolve));
+  const base = `http://localhost:${(server.address() as AddressInfo).port}`;
+  try {
+    const root = await fetch(`${base}/`);
+    assert.equal(root.status, 200);
+    assert.match(root.headers.get("content-type") ?? "", /text\/html/);
+    assert.match(await root.text(), /dash/);
+
+    assert.equal((await fetch(`${base}/some/client/route`)).status, 200); // falls back to index.html
+    assert.equal((await fetch(`${base}/missing.js`)).status, 404);
+    assert.equal((await fetch(`${base}/v1/unknown`)).status, 404); // API 404s stay JSON
+    assert.equal((await (await fetch(`${base}/health`)).json()).status, "ok");
+
+    // fetch() normalizes "../", so send encoded dots the way a raw client would.
+    const escape = await fetch(`${base}/%2e%2e/secret.txt`);
+    assert.equal(escape.status, 404);
+    assert.doesNotMatch(await escape.text(), /do not serve/);
+    assert.equal((await fetch(`${base}/%E0%A4%A`)).status, 400);
   } finally {
     server.close();
   }

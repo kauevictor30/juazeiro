@@ -1,4 +1,6 @@
+import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import path from "node:path";
 import type { ArtifactRegistry } from "./artifacts.ts";
 import type { UpgradeGuard } from "./guard.ts";
 import { logger } from "./log.ts";
@@ -14,7 +16,19 @@ interface Deps {
   writes?: { guard: UpgradeGuard; relayer: Relayer };
   contract: string;
   network: string;
+  /** Built dashboard (web/dist). When set, non-API GETs are served from it, so one URL hosts both. */
+  webDir?: string;
 }
+
+const MIME: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".json": "application/json",
+};
 
 export function startApi(port: number, deps: Deps) {
   const server = createServer((req, res) => {
@@ -92,7 +106,35 @@ async function handle(req: IncomingMessage, res: ServerResponse, d: Deps): Promi
     return send(res, created ? 202 : 200, { replayed: !created, job: strip(job) });
   }
 
+  const isApi = url.pathname === "/health" || url.pathname.startsWith("/v1/");
+  if (req.method === "GET" && d.webDir && !isApi) return serveStatic(res, d.webDir, url.pathname);
+
   send(res, 404, { error: "not_found" });
+}
+
+/** Serves a file from the dashboard build; unknown paths get index.html (client-side routing). */
+async function serveStatic(res: ServerResponse, root: string, pathname: string): Promise<void> {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return send(res, 400, { error: "invalid_path" });
+  }
+  const file = path.resolve(root, "." + decoded);
+  // path.resolve collapses "..", so anything that escapes root is refused instead of read.
+  if (file !== root && !file.startsWith(root + path.sep)) return send(res, 404, { error: "not_found" });
+  const target = path.extname(file) ? file : path.join(root, "index.html");
+  try {
+    const body = await readFile(target);
+    const immutable = target.includes(`${path.sep}assets${path.sep}`); // Vite fingerprints these
+    res.writeHead(200, {
+      "content-type": MIME[path.extname(target)] ?? "application/octet-stream",
+      "cache-control": immutable ? "public, max-age=31536000, immutable" : "no-cache",
+    });
+    res.end(body);
+  } catch {
+    send(res, 404, { error: "not_found" });
+  }
 }
 
 function strip<T extends { tx_xdr?: unknown }>(job: T) {
