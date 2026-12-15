@@ -85,6 +85,16 @@ curl localhost:8790/v1/lineage
 curl localhost:8790/v1/prices/latest
 ```
 
+Add the dashboard on the same port by building it and pointing `JUAZEIRO_WEB_DIR` at the bundle:
+
+```bash
+npm --prefix web ci && npm --prefix web run build
+JUAZEIRO_READ_ONLY=1 JUAZEIRO_WEB_DIR=web/dist npm start   # http://localhost:8790
+```
+
+This is also how the public instance runs: [`render.yaml`](render.yaml) is a Render Blueprint for exactly
+this setup (New → Blueprint → this repo). It holds no keys; rounds keep coming from the relayer instance.
+
 ### Option B: full deploy
 
 ```bash
@@ -293,6 +303,7 @@ following `_links.next` and count `successful == false`.
 | --- | --- | --- |
 | `JUAZEIRO_SIGNER_IDENTITY` / `JUAZEIRO_SIGNER_SECRET` | — | see [SECURITY.md](docs/SECURITY.md) |
 | `JUAZEIRO_READ_ONLY` | — | `1` runs the indexer and API only: no signer, no relayer, no writes |
+| `JUAZEIRO_WEB_DIR` | — | serve the built dashboard (e.g. `web/dist`) from the API port |
 | `JUAZEIRO_NETWORK` | `testnet` | RPC and passphrase come from `caatinga.config.ts` |
 | `JUAZEIRO_CONTRACT` | `oracle` | name in the Caatinga config/artifacts |
 | `JUAZEIRO_PRICE_SOURCE` | `coingecko` | `mock` for offline demos |

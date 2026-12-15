@@ -1,0 +1,17 @@
+# Render Blueprint: one public, read-only instance that indexes the testnet contract
+# and serves the API and the dashboard from the same URL. No signer, no secrets.
+services:
+  - type: web
+    name: juazeiro
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm --prefix web ci && npm --prefix web run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: JUAZEIRO_READ_ONLY
+        value: "1"
+      - key: JUAZEIRO_WEB_DIR
+        value: web/dist
