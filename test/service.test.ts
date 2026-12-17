@@ -17,8 +17,9 @@ import {
 } from "@stellar/stellar-sdk";
 import { startApi } from "../src/api.ts";
 import type { ArtifactRegistry } from "../src/artifacts.ts";
-import { asLedgerRangeError, ChainError, decodePriceData, envelopeWasmHash, priceEventFilters, type Chain } from "../src/chain.ts";
+import { asLedgerRangeError, ChainError, LedgerRangeError, decodePriceData, envelopeWasmHash, priceEventFilters, type Chain } from "../src/chain.ts";
 import { UpgradeGuard } from "../src/guard.ts";
+import { cursorLedger, Indexer } from "../src/indexer.ts";
 import { median, PriceSanity, type PriceFeed } from "../src/price-feed.ts";
 import { RESOLUTION_SECS, Relayer } from "../src/relayer.ts";
 import { withRetry } from "../src/retry.ts";
@@ -568,4 +569,29 @@ test("chain: an RPC 'ledger range' error is recognised, with the oldest ledger, 
     }, { baseMs: 1 })
   );
   assert.equal(calls, 1);
+});
+
+test("indexer: an expired cursor restarts from the oldest ledger the RPC keeps and records the gap", async () => {
+  const store = new Store(tmpDb());
+  const expired = `${String(1000n << 32n).padStart(19, "0")}-0000000000`;
+  assert.equal(cursorLedger(expired), 1000);
+  store.set("indexer.cursor", expired);
+
+  const asked: unknown[] = [];
+  const chain = {
+    priceEvents: async (_ids: string[], from: { cursor: string } | { startLedger: number }) => {
+      asked.push(from);
+      if ("cursor" in from) throw new LedgerRangeError("startLedger must be within the ledger range: 6178431 - 6299390", 6_178_431);
+      const event = { id: "e-1", contractId: "C1", ledger: 6_178_431, ledgerClosedAt: new Date().toISOString(), txHash: "h", round: 1, price: 1n, payloadVersion: 3 as const };
+      return { events: [event], cursor: "fresh-cursor", latestLedger: 6_299_390 };
+    },
+  } as unknown as Chain;
+  const registry = { lineageContractIds: () => ["C1"] } as unknown as ArtifactRegistry;
+
+  await new Indexer(store, chain, registry, 2_000)["tick"]();
+
+  assert.deepEqual(asked, [{ cursor: expired }, { startLedger: 6_178_431 }]); // one try, no retries, then the restart
+  assert.deepEqual(store.gaps().map(({ fromLedger, toLedger }) => [fromLedger, toLedger]), [[1000, 6_178_430]]);
+  assert.equal(store.get("indexer.cursor"), "fresh-cursor");
+  assert.equal(store.prices(10).length, 1);
 });
