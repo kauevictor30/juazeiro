@@ -93,6 +93,42 @@ rejects `round <= last_round`, so a later round overtaking a re-queued one would
 Both rules came out of [`scripts/upgrade-window-fault.sh`](../scripts/upgrade-window-fault.sh); see the
 [README](../README.md#fault-injection-inside-the-upgrade-window).
 
+## Contract read interface (SEP-40)
+
+The oracle implements the read side of [SEP-40](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0040.md).
+
+| Function | Returns |
+| --- | --- |
+| `base()` | `Other("USD")` |
+| `assets()` | `[Other("XLM")]` |
+| `decimals()` | `7`, written by the constructor and never changed |
+| `resolution()` | `300` seconds, written by the constructor and never changed |
+| `lastprice(asset)` | `Some({ price, timestamp })`, or `None` before the first round |
+| `price(asset, t)` | The newest round at or before `t`, if it was less than `resolution` old at `t`; `None` before the kept history, in a longer gap, or for a future `t` |
+| `prices(asset, n)` | Up to `n` rounds, newest first; `None` when there is none |
+
+`timestamp` is the round, the unix time the price was observed at. The contract keeps the last **64 rounds**
+(`HISTORY_LEN`), so `price` and `prices` reach back 5h20m when rounds land once per `resolution`, less when they land
+more often. Any other asset gets `None`. `latest()` and `last_round()` stay for the relayer and the indexer.
+
+An instance upgraded in place from a version without history starts its history from its last round, and reports the
+default `decimals` and `resolution`.
+
+### Storage TTL
+
+All state, price history included, lives in instance storage, so one extension keeps everything alive. `submit`, the
+constructor and every admin call (`set_relayer`, `pause`, `unpause`, `propose_admin`, `accept_admin`, `upgrade`) run
+`extend_ttl(7 days, 30 days)`:
+
+| Value | Ledgers | Days (at ~5 s per ledger) |
+| --- | --- | --- |
+| Threshold: extend when less than this is left | 120 960 | 7 |
+| Extend to | 518 400 | 30 |
+
+A paused feed stops calling `submit`, but pausing extends the TTL, so the contract stays live for 30 days with no call
+at all (`state_survives_a_long_pause` in the contract tests). Past that, the instance is archived, not deleted, and the
+next transaction that touches it restores it.
+
 ## Design decisions
 
 | Decision | Why | Alternative rejected |

@@ -53,9 +53,24 @@ export interface PriceEvent {
   txHash: string;
   round: number;
   price: bigint;
-  /** Only present for v2 events. */
+  /** Ledger timestamp the event was emitted at; absent in v1 events. */
   emittedAt?: number;
-  payloadVersion: 1 | 2;
+  payloadVersion: PayloadVersion;
+}
+
+/**
+ * Event data by contract version; the topics are always `("price", round)`:
+ * - v1: `price`
+ * - v2: `(price, ledger_timestamp)`
+ * - v3 (`#[contractevent]`): `{ price, ledger_timestamp }`
+ */
+export type PayloadVersion = 1 | 2 | 3;
+
+export function decodePriceData(value: xdr.ScVal): { price: bigint; emittedAt?: number; payloadVersion: PayloadVersion } {
+  const data = scValToNative(value) as bigint | [bigint, bigint] | { price: bigint; ledger_timestamp: bigint };
+  if (typeof data === "bigint") return { price: data, payloadVersion: 1 };
+  if (Array.isArray(data)) return { price: data[0], emittedAt: Number(data[1]), payloadVersion: 2 };
+  return { price: data.price, emittedAt: Number(data.ledger_timestamp), payloadVersion: 3 };
 }
 
 /** getEvents RPC limits: at most 5 contract IDs per filter and 5 filters per request. */
@@ -207,21 +222,17 @@ export class Chain {
     const res = await this.server.getEvents(
       "cursor" in from ? { filters, cursor: from.cursor, limit: 200 } : { filters, startLedger: from.startLedger, limit: 200 }
     );
-    const events = res.events.map((e): PriceEvent => {
-      const value = scValToNative(e.value) as bigint | [bigint, bigint];
-      const v2 = Array.isArray(value);
-      return {
+    const events = res.events.map(
+      (e): PriceEvent => ({
         id: e.id,
         contractId: e.contractId?.contractId() ?? "",
         ledger: e.ledger,
         ledgerClosedAt: e.ledgerClosedAt,
         txHash: e.txHash,
         round: Number(scValToNative(e.topic[1]!)),
-        price: v2 ? value[0] : value,
-        emittedAt: v2 ? Number(value[1]) : undefined,
-        payloadVersion: v2 ? 2 : 1,
-      };
-    });
+        ...decodePriceData(e.value),
+      })
+    );
     return { events, cursor: res.cursor, latestLedger: res.latestLedger };
   }
 }

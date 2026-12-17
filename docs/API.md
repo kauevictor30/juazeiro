@@ -66,8 +66,14 @@ Indexed price events across the whole lineage, newest first.
 }
 ```
 
-`payload_version` is `1` for events from the v1 WASM (`emitted_at: null`) and `2` for v2 (the event
-carries the ledger timestamp).
+`payload_version` tells which event layout the contract emitted. The topics are always `("price", round)`, so the
+series stays continuous across an in-place upgrade:
+
+| `payload_version` | Event data | `emitted_at` |
+| --- | --- | --- |
+| `1` | `price` (default build) | `null` |
+| `2` | `(price, ledger_timestamp)` (v2 WASM before `#[contractevent]`) | ledger timestamp |
+| `3` | `{ price, ledger_timestamp }` (`#[contractevent]`, `--features v2`) | ledger timestamp |
 
 ## `GET /v1/prices/latest`
 

@@ -136,6 +136,51 @@
                       "key": {
                         "vec": [
                           {
+                            "symbol": "Decimals"
+                          }
+                        ]
+                      },
+                      "val": {
+                        "u32": 7
+                      }
+                    },
+                    {
+                      "key": {
+                        "vec": [
+                          {
+                            "symbol": "History"
+                          }
+                        ]
+                      },
+                      "val": {
+                        "vec": [
+                          {
+                            "map": [
+                              {
+                                "key": {
+                                  "symbol": "price"
+                                },
+                                "val": {
+                                  "i128": "1"
+                                }
+                              },
+                              {
+                                "key": {
+                                  "symbol": "timestamp"
+                                },
+                                "val": {
+                                  "u64": "1800000000"
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "key": {
+                        "vec": [
+                          {
                             "symbol": "LastPrice"
                           }
                         ]
@@ -167,6 +212,18 @@
                       "val": {
                         "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4"
                       }
+                    },
+                    {
+                      "key": {
+                        "vec": [
+                          {
+                            "symbol": "Resolution"
+                          }
+                        ]
+                      },
+                      "val": {
+                        "u32": 300
+                      }
                     }
                   ]
                 }
@@ -175,7 +232,7 @@
           },
           "ext": "v0"
         },
-        "live_until": 100000
+        "live_until": 518400
       },
       {
         "entry": {
@@ -232,7 +289,7 @@
           },
           "ext": "v0"
         },
-        "live_until": 100000
+        "live_until": 518400
       }
     ]
   },
@@ -253,12 +310,22 @@
               }
             ],
             "data": {
-              "vec": [
+              "map": [
                 {
-                  "i128": "1"
+                  "key": {
+                    "symbol": "ledger_timestamp"
+                  },
+                  "val": {
+                    "u64": "1800000000"
+                  }
                 },
                 {
-                  "u64": "1800000000"
+                  "key": {
+                    "symbol": "price"
+                  },
+                  "val": {
+                    "i128": "1"
+                  }
                 }
               ]
             }

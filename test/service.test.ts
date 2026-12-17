@@ -11,12 +11,13 @@ import {
   Operation,
   SorobanDataBuilder,
   TransactionBuilder,
+  nativeToScVal,
   xdr,
   type Transaction,
 } from "@stellar/stellar-sdk";
 import { startApi } from "../src/api.ts";
 import type { ArtifactRegistry } from "../src/artifacts.ts";
-import { ChainError, envelopeWasmHash, priceEventFilters, type Chain } from "../src/chain.ts";
+import { ChainError, decodePriceData, envelopeWasmHash, priceEventFilters, type Chain } from "../src/chain.ts";
 import { UpgradeGuard } from "../src/guard.ts";
 import { PriceSanity, type PriceFeed } from "../src/price-feed.ts";
 import { Relayer } from "../src/relayer.ts";
@@ -103,6 +104,21 @@ test("chain: a lineage longer than 5 ids is split into filters, none dropped", (
     [ids.slice(0, 5), ids.slice(5, 10), ids.slice(10)]
   );
   assert.throws(() => priceEventFilters(Array.from({ length: 26 }, (_, i) => `C${i}`)), ChainError);
+});
+
+test("chain: v1, v2 and v3 price events decode into one series", () => {
+  const i128 = (n: bigint) => nativeToScVal(n, { type: "i128" });
+  const u64 = (n: bigint) => nativeToScVal(n, { type: "u64" });
+  const v1 = i128(1_000n);
+  const v2 = xdr.ScVal.scvVec([i128(1_100n), u64(1_800_000_030n)]);
+  // #[contractevent] data_format = "map": symbol keys, sorted.
+  const v3 = xdr.ScVal.scvMap([
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("ledger_timestamp"), val: u64(1_800_000_060n) }),
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("price"), val: i128(1_200n) }),
+  ]);
+  assert.deepEqual(decodePriceData(v1), { price: 1_000n, payloadVersion: 1 });
+  assert.deepEqual(decodePriceData(v2), { price: 1_100n, emittedAt: 1_800_000_030, payloadVersion: 2 });
+  assert.deepEqual(decodePriceData(v3), { price: 1_200n, emittedAt: 1_800_000_060, payloadVersion: 3 });
 });
 
 /** A signed Soroban envelope whose footprint names `wasmHex` as the contract code. */

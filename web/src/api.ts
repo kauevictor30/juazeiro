@@ -26,7 +26,7 @@ export interface PriceEvent {
   round: number;
   price: string; // integer string, 7 decimals
   emitted_at: number | null;
-  payload_version: 1 | 2;
+  payload_version: 1 | 2 | 3;
   ledger: number;
   ledger_closed_at: string;
   tx_hash: string;
