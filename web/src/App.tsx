@@ -6,6 +6,7 @@ import { LatestPriceCard } from "./components/LatestPriceCard";
 import { LineageCard } from "./components/LineageCard";
 import { PriceChart } from "./components/PriceChart";
 import { SubmitRoundForm } from "./components/SubmitRoundForm";
+import { WalletCard } from "./components/WalletCard";
 import { useNow } from "./hooks/useNow";
 import { usePolling } from "./hooks/usePolling";
 
@@ -38,6 +39,7 @@ export function App() {
           <LineageCard lineage={lineage.data} />
           <JobsTable jobs={jobs.data} />
           <SubmitRoundForm readOnly={health.data?.guard === null} />
+          <WalletCard health={health.data} />
         </main>
       </div>
     </>
