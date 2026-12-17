@@ -21,11 +21,20 @@ export const config = {
   port: num("PORT", 8790),
   dbPath: path.resolve(process.env.JUAZEIRO_DB ?? "./data/juazeiro.db"),
   roundMs: num("JUAZEIRO_ROUND_MS", 30_000),
-  priceSource: (process.env.JUAZEIRO_PRICE_SOURCE ?? "coingecko") as "coingecko" | "mock",
+  /** "median" of CoinGecko, Kraken and Coinbase; "coingecko" alone; "mock" for offline demos. */
+  priceSource: (process.env.JUAZEIRO_PRICE_SOURCE ?? "median") as "median" | "coingecko" | "mock",
   /** CoinGecko readings older than this are rejected (stale source). */
   maxPriceAgeMs: num("JUAZEIRO_MAX_PRICE_AGE_MS", 300_000),
   /** A round moving more than this from the last accepted price needs a confirming reading. */
   maxDeviationPct: num("JUAZEIRO_MAX_DEVIATION_PCT", 10),
+  /** Publish when the price moved more than this (%) since the last published round. */
+  publishDeviationPct: num("JUAZEIRO_PUBLISH_DEVIATION_PCT", 0.5),
+  /** Publish at least this often even when the price is flat. Plus roundMs, it must stay within the contract resolution (300 s). */
+  heartbeatMs: num("JUAZEIRO_HEARTBEAT_MS", 240_000),
+  /** Queued jobs older than this expire instead of landing late. Must stay under the contract's MAX_AGE_SECS (300s). */
+  maxJobAgeMs: num("JUAZEIRO_MAX_JOB_AGE_MS", 120_000),
+  /** Bearer token for POST /v1/rounds. Unset = the route is off (fail closed). */
+  apiToken: process.env.JUAZEIRO_API_TOKEN || undefined,
   guardIntervalMs: num("JUAZEIRO_GUARD_INTERVAL_MS", 3_000),
   indexerIntervalMs: num("JUAZEIRO_INDEXER_INTERVAL_MS", 5_000),
   backfillLedgers: num("JUAZEIRO_BACKFILL_LEDGERS", 2_000),

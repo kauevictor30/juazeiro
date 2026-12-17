@@ -6,7 +6,7 @@ import { config } from "./config.ts";
 import { UpgradeGuard } from "./guard.ts";
 import { Indexer } from "./indexer.ts";
 import { logger } from "./log.ts";
-import { coingecko, mock } from "./price-feed.ts";
+import { coinbase, coingecko, kraken, median, mock, type PriceFeed } from "./price-feed.ts";
 import { Relayer } from "./relayer.ts";
 import { loadSigner } from "./signer.ts";
 import { Store } from "./store.ts";
@@ -31,10 +31,19 @@ async function main() {
   let feedName = "none (read-only)";
   if (signer) {
     const guard = new UpgradeGuard(registry, chain, signer.publicKey());
-    const feed = config.priceSource === "mock" ? mock() : coingecko(config.maxPriceAgeMs);
+    const feeds: Record<typeof config.priceSource, () => PriceFeed> = {
+      median: () => median([coingecko(config.maxPriceAgeMs), kraken(), coinbase(config.maxPriceAgeMs)]),
+      coingecko: () => coingecko(config.maxPriceAgeMs),
+      mock,
+    };
+    const feed = feeds[config.priceSource]?.();
+    if (!feed) throw new Error(`JUAZEIRO_PRICE_SOURCE must be median, coingecko or mock, got "${config.priceSource}"`);
     const relayer = new Relayer(store, chain, registry, guard, signer, feed, {
       roundMs: config.roundMs,
       maxDeviationPct: config.maxDeviationPct,
+      publishDeviationPct: config.publishDeviationPct,
+      heartbeatMs: config.heartbeatMs,
+      maxJobAgeMs: config.maxJobAgeMs,
       faultCrashAfterSign: config.faultCrashAfterSign,
     });
     writes = { guard, relayer };
@@ -63,6 +72,7 @@ async function main() {
     store,
     registry,
     writes,
+    apiToken: config.apiToken,
     contract: config.contract,
     network: config.network,
     webDir: config.webDir,

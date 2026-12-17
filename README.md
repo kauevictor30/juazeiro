@@ -14,7 +14,7 @@
 [![Rust](https://img.shields.io/badge/Rust-1.91.1%2B-b7410e?logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**English** · [Português](README.pt-BR.md)
+**English** · [Português](README.pt-BR.md) · [Español](README.es.md)
 
 [▶ Demo video](https://youtu.be/eaePpmIRGOk) · [Quick start](#-quick-start) · [Upgrade demo](#-demo-upgrade-while-the-service-is-running) · [Failure handling](#-demo-failure-handling) · [Deployed contracts](#-deployed-on-testnet) · [Docs](#-docs)
 
@@ -57,9 +57,9 @@ flowchart LR
 
 ## 🔁 Idempotency: three layers
 
-1. **SQLite primary key** on the idempotency key (`round:<slot>` or `api:<Idempotency-Key>`). A restart inside a slot never creates a second job.
+1. **SQLite primary key** on the idempotency key (`round:<timestamp>` or `api:<Idempotency-Key>`). A restart inside a slot never creates a second job.
 2. **Persisted signed envelope.** After a crash, the service asks the RPC about *that exact hash*. If the tx never landed, it resends **the same bytes**, so the network dedupes it. If an upgrade or redeploy landed since it was signed, it rebuilds instead ([upgrade-window faults](#fault-injection-inside-the-upgrade-window)).
-3. **The contract itself** rejects `round <= last_round` (`OracleError::StaleRound`). The relayer treats that as "already applied", not as an error to retry.
+3. **The contract itself** rejects `round <= last_round` (`OracleError::StaleRound`). The relayer reads `last_round`/`latest` back and treats it as "already applied" only when the ledger holds that exact round and price.
 
 Retries use exponential backoff with jitter and only apply to errors classified as retryable (transport, `TRY_AGAIN_LATER`, `txBadSeq`). Contract errors are never retried blindly.
 
@@ -306,10 +306,14 @@ following `_links.next` and count `successful == false`.
 | `JUAZEIRO_WEB_DIR` | — | serve the built dashboard (e.g. `web/dist`) from the API port |
 | `JUAZEIRO_NETWORK` | `testnet` | RPC and passphrase come from `caatinga.config.ts` |
 | `JUAZEIRO_CONTRACT` | `oracle` | name in the Caatinga config/artifacts |
-| `JUAZEIRO_PRICE_SOURCE` | `coingecko` | `mock` for offline demos |
+| `JUAZEIRO_PRICE_SOURCE` | `median` | Median of CoinGecko, Kraken and Coinbase (round skipped with fewer than 2 answers); `coingecko` alone; `mock` for offline demos |
 | `JUAZEIRO_MAX_PRICE_AGE_MS` | `300000` | CoinGecko readings older than this are rejected |
 | `JUAZEIRO_MAX_DEVIATION_PCT` | `10` | a bigger move needs a confirming reading before it is signed |
-| `JUAZEIRO_ROUND_MS` | `30000` | CoinGecko's free tier rate-limits faster rounds |
+| `JUAZEIRO_MAX_JOB_AGE_MS` | `120000` | a queued round older than this expires instead of landing late (contract limit: 300 s) |
+| `JUAZEIRO_API_TOKEN` | — | enables `POST /v1/rounds` behind `Authorization: Bearer <token>`; unset = route off |
+| `JUAZEIRO_ROUND_MS` | `30000` | how often the price is read; CoinGecko's free tier rate-limits faster rounds |
+| `JUAZEIRO_PUBLISH_DEVIATION_PCT` | `0.5` | publish at once when the price moved more than this since the last published round |
+| `JUAZEIRO_HEARTBEAT_MS` | `240000` | publish a flat price at least this often; plus `JUAZEIRO_ROUND_MS` it must stay within the contract `resolution` (300 s), or the service refuses to start |
 | `JUAZEIRO_RPC_URL` | — | override, e.g. the flaky proxy |
 | `JUAZEIRO_DB` | `./data/juazeiro.db` | SQLite file for jobs and indexed events |
 | `JUAZEIRO_GUARD_INTERVAL_MS` | `3000` | how often the Upgrade Guard compares ledger and artifacts |

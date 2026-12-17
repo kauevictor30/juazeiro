@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import type { AddressInfo } from "node:net";
 import {
   Account,
@@ -11,19 +11,29 @@ import {
   Operation,
   SorobanDataBuilder,
   TransactionBuilder,
+  nativeToScVal,
   xdr,
   type Transaction,
 } from "@stellar/stellar-sdk";
 import { startApi } from "../src/api.ts";
 import type { ArtifactRegistry } from "../src/artifacts.ts";
-import { ChainError, envelopeWasmHash, priceEventFilters, type Chain } from "../src/chain.ts";
-import type { UpgradeGuard } from "../src/guard.ts";
-import { PriceSanity, type PriceFeed } from "../src/price-feed.ts";
-import { Relayer } from "../src/relayer.ts";
+import { ChainError, decodePriceData, envelopeWasmHash, priceEventFilters, type Chain } from "../src/chain.ts";
+import { UpgradeGuard } from "../src/guard.ts";
+import { median, PriceSanity, type PriceFeed } from "../src/price-feed.ts";
+import { RESOLUTION_SECS, Relayer } from "../src/relayer.ts";
 import { withRetry } from "../src/retry.ts";
 import { Store } from "../src/store.ts";
 
 const tmpDb = () => path.join(mkdtempSync(path.join(tmpdir(), "juazeiro-")), "t.db");
+const OPTS = {
+  roundMs: 10_000,
+  maxDeviationPct: 10,
+  publishDeviationPct: 0.5,
+  heartbeatMs: 240_000,
+  maxJobAgeMs: 120_000,
+  faultCrashAfterSign: false,
+};
+const nowS = () => Math.floor(Date.now() / 1000);
 
 test("retry: transient errors are retried until success", async () => {
   let calls = 0;
@@ -103,6 +113,21 @@ test("chain: a lineage longer than 5 ids is split into filters, none dropped", (
   assert.throws(() => priceEventFilters(Array.from({ length: 26 }, (_, i) => `C${i}`)), ChainError);
 });
 
+test("chain: v1, v2 and v3 price events decode into one series", () => {
+  const i128 = (n: bigint) => nativeToScVal(n, { type: "i128" });
+  const u64 = (n: bigint) => nativeToScVal(n, { type: "u64" });
+  const v1 = i128(1_000n);
+  const v2 = xdr.ScVal.scvVec([i128(1_100n), u64(1_800_000_030n)]);
+  // #[contractevent] data_format = "map": symbol keys, sorted.
+  const v3 = xdr.ScVal.scvMap([
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("ledger_timestamp"), val: u64(1_800_000_060n) }),
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("price"), val: i128(1_200n) }),
+  ]);
+  assert.deepEqual(decodePriceData(v1), { price: 1_000n, payloadVersion: 1 });
+  assert.deepEqual(decodePriceData(v2), { price: 1_100n, emittedAt: 1_800_000_030, payloadVersion: 2 });
+  assert.deepEqual(decodePriceData(v3), { price: 1_200n, emittedAt: 1_800_000_060, payloadVersion: 3 });
+});
+
 /** A signed Soroban envelope whose footprint names `wasmHex` as the contract code. */
 function signedEnvelope(signer: Keypair, wasmHex: string): Transaction {
   const codeKey = xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(wasmHex, "hex") }));
@@ -134,9 +159,7 @@ test("relayer: an envelope signed before an upgrade is rebuilt, never resent", a
   const guard = { check: async () => ledger } as unknown as UpgradeGuard;
   const store = new Store(tmpDb());
   const relayer = new Relayer(store, chain, {} as ArtifactRegistry, guard, signer, {} as PriceFeed, {
-    roundMs: 10_000,
-    maxDeviationPct: 10,
-    faultCrashAfterSign: false,
+    ...OPTS,
   });
   const signed = () => {
     store.enqueue("round:9", 9, 100n);
@@ -185,14 +208,14 @@ test("relayer: a rebuilt round is not overtaken by the next one", async () => {
   const registry = { current: { contractId: "C1" } } as unknown as ArtifactRegistry;
   const store = new Store(tmpDb());
   const relayer = new Relayer(store, chain, registry, guard, signer, {} as PriceFeed, {
-    roundMs: 10_000,
-    maxDeviationPct: 10,
-    faultCrashAfterSign: false,
+    ...OPTS,
   });
   relayer["lastRound"] = Number.MAX_SAFE_INTEGER; // no scheduling: only the two jobs below
 
-  // Round 1 was signed for the old WASM; round 2 was queued while the upgrade happened.
-  store.enqueue("round:1", 1, 100n);
+  // Round t1 was signed for the old WASM; round t2 was queued while the upgrade happened.
+  const t1 = nowS() - 20;
+  const t2 = nowS() - 10;
+  store.enqueue("round:1", t1, 100n);
   store.update("round:1", {
     status: "signed",
     contract_id: "C1",
@@ -200,12 +223,12 @@ test("relayer: a rebuilt round is not overtaken by the next one", async () => {
     tx_xdr: stale.toXDR(),
     tx_max_time: Math.floor(Date.now() / 1000) + 60,
   });
-  store.enqueue("round:2", 2, 101n);
+  store.enqueue("round:2", t2, 101n);
 
   await relayer["tick"](); // round 1 is rebuilt (re-queued): round 2 must wait
   assert.deepEqual(built, []);
   await relayer["tick"](); // round 1 goes first, then round 2
-  assert.deepEqual(built, [1, 2]);
+  assert.deepEqual(built, [t1, t2]);
 });
 
 test("price sanity: a one-off outlier is held back, a confirmed move goes through", () => {
@@ -278,5 +301,253 @@ test("api: serves the dashboard build without shadowing the API or escaping webD
     assert.equal((await fetch(`${base}/%E0%A4%A`)).status, 400);
   } finally {
     server.close();
+  }
+});
+
+/** Relayer whose chain only answers contract reads; anything else is a test bug. */
+function relayerWith(store: Store, reads: Record<string, unknown> = {}, build?: Chain["buildSubmit"]) {
+  const chain = {
+    networkPassphrase: Networks.TESTNET,
+    read: async (_id: string, method: string) => reads[method],
+    buildSubmit: build ?? (async () => assert.fail("buildSubmit should not be called")),
+  } as unknown as Chain;
+  const ledger = { writable: true, contractId: "C1" };
+  const guard = { check: async () => ledger, snapshot: ledger } as unknown as UpgradeGuard;
+  const registry = { current: { contractId: "C1" } } as unknown as ArtifactRegistry;
+  const relayer = new Relayer(store, chain, registry, guard, Keypair.random(), {} as PriceFeed, OPTS);
+  relayer["lastRound"] = Number.MAX_SAFE_INTEGER; // no scheduling
+  return relayer;
+}
+
+test("relayer: rounds outside the contract window are refused before queueing", () => {
+  const store = new Store(tmpDb());
+  const relayer = relayerWith(store);
+  assert.equal(relayer.propose("a", Number.MAX_SAFE_INTEGER, 100n).ok, false); // would freeze the feed
+  assert.equal(relayer.propose("b", nowS() - 6 * 3600, 100n).ok, false); // 6 hours old
+  assert.equal(relayer.propose("c", nowS(), 100n).ok, true);
+  assert.equal(store.openJobs().length, 1);
+});
+
+test("relayer: queued jobs past the max age expire instead of landing late", async () => {
+  const store = new Store(tmpDb());
+  const built: number[] = [];
+  const relayer = relayerWith(store, {}, async (_id, _s, round) => {
+    built.push(round);
+    throw new ChainError("stop after build", "permanent");
+  });
+  const old = nowS() - 6 * 3600;
+  store.enqueue("round:old", old, 100n); // queued while writes were paused
+  store.enqueue("round:new", nowS(), 100n);
+  await relayer["tick"]();
+  assert.equal(store.job("round:old")?.status, "expired");
+  assert.deepEqual(built, [store.job("round:new")!.round]);
+});
+
+test("relayer: StaleRound is 'already applied' only when the ledger holds that round and price", async () => {
+  const stale = async () => {
+    throw new ChainError("Error(Contract, #1)", "stale-round");
+  };
+  const t = nowS();
+
+  const ok = new Store(tmpDb());
+  ok.enqueue("round:t", t, 100n);
+  await relayerWith(ok, { last_round: BigInt(t), latest: 100n }, stale)["tick"]();
+  assert.equal(ok.job("round:t")?.status, "already-applied");
+
+  // A far-future round already on-chain (the feed is frozen): must fail loudly, not look done.
+  const frozen = new Store(tmpDb());
+  frozen.enqueue("round:t", t, 100n);
+  await relayerWith(frozen, { last_round: 18446744073709551615n, latest: 999n }, stale)["tick"]();
+  assert.equal(frozen.job("round:t")?.status, "failed");
+  assert.match(frozen.job("round:t")?.last_error ?? "", /contract holds round/);
+});
+
+test("relayer: a paused contract holds the job without spending attempts", async () => {
+  const store = new Store(tmpDb());
+  store.enqueue("round:t", nowS(), 100n);
+  const relayer = relayerWith(store, {}, async () => {
+    throw new ChainError("Error(Contract, #5)", "paused");
+  });
+  await relayer["tick"]();
+  await relayer["tick"]();
+  const job = store.job("round:t")!;
+  assert.equal(job.status, "queued");
+  assert.equal(job.attempts, 0);
+});
+
+test("relayer: the deviation check survives a restart", () => {
+  const store = new Store(tmpDb());
+  store.enqueue("round:t", nowS() - 30, 3_000_000n);
+  store.update("round:t", { status: "confirmed" });
+  const restarted = relayerWith(store); // fresh process, empty memory
+  assert.equal(restarted.propose("spike", nowS(), 300_000_000n).ok, false); // 100x the last price
+});
+
+test("guard: the relayer is read from the contract, so set_relayer needs no new artifacts", async () => {
+  const signer = Keypair.random();
+  const registry = {
+    current: { contractId: "C1", wasmHash: "aa", resolvedDeployArgs: { relayer: "GOLDKEY" } },
+  } as unknown as ArtifactRegistry;
+  let onChainRelayer = signer.publicKey();
+  const chain = { wasmHash: async () => "aa", read: async () => onChainRelayer } as unknown as Chain;
+  const guard = new UpgradeGuard(registry, chain, signer.publicKey());
+  assert.equal((await guard.check()).writable, true); // artifacts name the old key: ignored
+  onChainRelayer = "GOTHERKEY";
+  assert.equal((await guard.check()).writable, false);
+});
+
+test("api: POST /v1/rounds is closed without a token and runs the scheduler's checks", async () => {
+  const store = new Store(tmpDb());
+  store.enqueue("round:t", nowS() - 30, 3_000_000n);
+  store.update("round:t", { status: "confirmed" });
+  const registry = {
+    current: { contractId: "CTEST", wasmHash: "abc", upgradeStrategy: "in-place" },
+    lineage: () => [],
+  } as unknown as ArtifactRegistry;
+  const writes = { guard: { snapshot: { writable: true } } as UpgradeGuard, relayer: relayerWith(store) };
+  const post = (base: string, body: object, auth?: string) =>
+    fetch(`${base}/v1/rounds`, {
+      method: "POST",
+      headers: { "idempotency-key": `k${Math.random()}`, ...(auth ? { authorization: auth } : {}) },
+      body: JSON.stringify(body),
+    });
+
+  const closed = startApi(0, { store, registry, writes, contract: "oracle", network: "testnet" });
+  const open = startApi(0, { store, registry, writes, apiToken: "s3cret", contract: "oracle", network: "testnet" });
+  await Promise.all([closed, open].map((s) => new Promise((r) => s.once("listening", r))));
+  const url = (s: typeof open) => `http://localhost:${(s.address() as AddressInfo).port}`;
+  try {
+    assert.equal((await post(url(closed), { round: nowS(), price: "3000000" }, "Bearer s3cret")).status, 403);
+    assert.equal((await post(url(open), { round: nowS(), price: "3000000" })).status, 401);
+    assert.equal((await post(url(open), { round: nowS(), price: "3000000" }, "Bearer wrong")).status, 401);
+
+    const frozen = await post(url(open), { round: Number.MAX_SAFE_INTEGER, price: "3000000" }, "Bearer s3cret");
+    assert.equal(frozen.status, 422);
+    const absurd = await post(url(open), { round: nowS(), price: "300000000000" }, "Bearer s3cret");
+    assert.equal(absurd.status, 422);
+    assert.equal((await post(url(open), { round: nowS(), price: "3010000" }, "Bearer s3cret")).status, 202);
+  } finally {
+    closed.close();
+    open.close();
+  }
+});
+
+test("price feed: the median survives one source down or wrong by 100x, not two down", async () => {
+  const ok = (name: string, price: bigint): PriceFeed => ({ name, fetchPrice: async () => price });
+  const down = (name: string): PriceFeed => ({
+    name,
+    fetchPrice: async () => {
+      throw new Error(`${name} HTTP 503`);
+    },
+  });
+
+  assert.equal(await median([ok("a", 3_000_000n), ok("b", 3_010_000n), ok("c", 2_990_000n)]).fetchPrice(), 3_000_000n);
+  assert.equal(await median([ok("a", 3_000_000n), down("b"), ok("c", 3_020_000n)]).fetchPrice(), 3_010_000n);
+  assert.equal(await median([ok("a", 3_000_000n), ok("b", 300_000_000n), ok("c", 3_010_000n)]).fetchPrice(), 3_010_000n);
+  await assert.rejects(median([ok("a", 3_000_000n), down("b"), down("c")]).fetchPrice(), /only 1 of 3 price sources/);
+});
+
+test("relayer: a flat price publishes only on the heartbeat, a jump publishes at once", async () => {
+  const roundMs = 30_000;
+  const start = Math.ceil(Date.now() / roundMs) * roundMs;
+  mock.timers.enable({ apis: ["Date"], now: start });
+  try {
+    const store = new Store(tmpDb());
+    let price = 3_000_000n;
+    const feed: PriceFeed = { name: "test", fetchPrice: async () => price };
+    const ledger = { writable: false }; // nothing is sent; only the queue is observed
+    const relayer = new Relayer(
+      store,
+      {} as Chain,
+      { current: { contractId: "C1" } } as unknown as ArtifactRegistry,
+      { check: async () => ledger, snapshot: ledger } as unknown as UpgradeGuard,
+      Keypair.random(),
+      feed,
+      { ...OPTS, roundMs, maxJobAgeMs: 3_600_000 }
+    );
+    const queued = () => store.recentJobs(100).map((j) => (j.round * 1000 - start) / 1000).reverse();
+    const at = async (secs: number) => {
+      mock.timers.setTime(start + secs * 1000);
+      await relayer["scheduleRound"]();
+    };
+
+    for (let t = 0; t <= 240; t += 30) await at(t); // flat for 4 minutes
+    assert.deepEqual(queued(), [0, 240]); // first round, then only the heartbeat
+
+    price = 3_030_000n; // +1%, over the 0.5% publish deviation
+    await at(270);
+    price = 3_031_000n; // +0.03%: below it
+    await at(300);
+    assert.deepEqual(queued(), [0, 240, 270]);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("relayer: a heartbeat longer than the contract resolution is refused at startup", () => {
+  const make = (heartbeatMs: number) =>
+    new Relayer(new Store(tmpDb()), {} as Chain, {} as ArtifactRegistry, {} as UpgradeGuard, Keypair.random(), {} as PriceFeed, {
+      ...OPTS,
+      roundMs: 30_000,
+      heartbeatMs,
+    });
+  assert.doesNotThrow(() => make(RESOLUTION_SECS * 1000 - 30_000));
+  assert.throws(() => make(RESOLUTION_SECS * 1000), /contract resolution/);
+});
+
+/** Seeded PRNG (mulberry32): generated cases, but a failure reproduces with the same seed. */
+function rng(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+test("property: propose accepts a round only inside the contract window, and a replay never adds a job", () => {
+  const random = rng(17);
+  const now = 1_800_000_000_000;
+  mock.timers.enable({ apis: ["Date"], now });
+  try {
+    for (let i = 0; i < 300; i++) {
+      const offset = Math.round((random() - 0.5) * 2 * 3_600); // ±1 h around now
+      const round = random() < 0.05 ? Number.MAX_SAFE_INTEGER : now / 1000 + offset;
+      const price = BigInt(1 + Math.floor(random() * 1e10));
+      const store = new Store(":memory:");
+      const relayer = relayerWith(store);
+
+      const inWindow = round <= now / 1000 + 30 && round * 1000 >= now - OPTS.maxJobAgeMs;
+      const first = relayer.propose("k", round, price);
+      assert.equal(first.ok, inWindow, `round offset ${offset}s`);
+      if (!first.ok) {
+        assert.equal(store.openJobs().length, 0);
+        continue;
+      }
+      const replay = relayer.propose("k", round, price + 1n);
+      assert.ok(replay.ok && !replay.created && replay.conflict);
+      assert.equal(store.openJobs().length, 1);
+    }
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("property: a price outside the deviation band is held until a reading confirms it", () => {
+  const random = rng(42);
+  const pct = 10;
+  for (let i = 0; i < 1_000; i++) {
+    const last = BigInt(1_000 + Math.floor(random() * 1e10));
+    const move = (random() - 0.5) * 0.6; // up to ±30%
+    const price = last + BigInt(Math.round(Number(last) * move));
+    const sanity = new PriceSanity(pct, last);
+
+    const diff = price > last ? price - last : last - price;
+    const within = Number(diff) * 100 <= Number(last) * pct;
+    assert.equal(sanity.check(price).ok, within, `last ${last}, price ${price}`);
+    if (!within) {
+      const confirm = price + BigInt(Math.round(Number(price) * (random() - 0.5) * 0.1)); // within ±5% of it
+      assert.equal(sanity.check(confirm).ok, true, `confirm ${confirm} after ${price}`);
+    }
   }
 });

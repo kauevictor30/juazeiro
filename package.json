@@ -11,17 +11,18 @@
     "smoke": "ctg smoke --network testnet --source ${CAATINGA_SOURCE:-deployer}",
     "start": "tsx src/main.ts",
     "typecheck": "tsc -p .",
-    "test": "cargo test --manifest-path contracts/oracle/Cargo.toml && cargo test --manifest-path contracts/oracle/Cargo.toml --features v2 && tsx --test test/*.test.ts",
-    "flaky-rpc": "tsx scripts/flaky-rpc.ts"
+    "test": "npm run build:test-wasm && cargo test --manifest-path contracts/oracle/Cargo.toml && cargo test --manifest-path contracts/oracle/Cargo.toml --features v2 && tsx --test test/*.test.ts",
+    "flaky-rpc": "tsx scripts/flaky-rpc.ts",
+    "build:test-wasm": "cargo build --manifest-path contracts/oracle/Cargo.toml --release --target wasm32v1-none --target-dir contracts/oracle/target/upgrade-test/v1 && cargo build --manifest-path contracts/oracle/Cargo.toml --release --target wasm32v1-none --features v2 --target-dir contracts/oracle/target/upgrade-test/v2"
   },
   "devDependencies": {
     "@caatinga/cli": "^3.14.1",
-    "@caatinga/core": "^3.14.1",
     "@types/node": "^22.20.7",
-    "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "17.5.0"
+    "@caatinga/core": "^3.14.1",
+    "@stellar/stellar-sdk": "17.5.0",
+    "tsx": "^4.23.15"
   }
 }

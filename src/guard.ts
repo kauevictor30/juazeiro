@@ -42,11 +42,6 @@ export class UpgradeGuard {
     const artifact = this.registry.current;
     const base = { contractId: artifact.contractId, artifactWasmHash: artifact.wasmHash, checkedAt: new Date().toISOString() };
 
-    const relayer = artifact.resolvedDeployArgs?.relayer;
-    if (relayer !== undefined && relayer !== this.signerPublicKey) {
-      return this.set({ ...base, writable: false, reason: `signer ${short(this.signerPublicKey)} is not the contract relayer ${short(String(relayer))}` });
-    }
-
     let onChain: string;
     try {
       // A few quick retries so a single RPC blip does not flap writes off and on.
@@ -61,6 +56,18 @@ export class UpgradeGuard {
         writable: false,
         reason: "on-chain WASM differs from artifacts — upgrade in progress or artifacts out of date",
       });
+    }
+
+    // The relayer is read from the contract, not from the deploy args: `set_relayer` rotates it in
+    // place, so the artifacts can name a key that is no longer trusted.
+    let relayer: string;
+    try {
+      relayer = String(await withRetry(() => this.chain.read(artifact.contractId, "relayer", this.signerPublicKey), { attempts: 3, baseMs: 250 }));
+    } catch (err) {
+      return this.set({ ...base, onChainWasmHash: onChain, writable: false, reason: `cannot read on-chain relayer (${err instanceof Error ? err.message : err})` });
+    }
+    if (relayer !== this.signerPublicKey) {
+      return this.set({ ...base, onChainWasmHash: onChain, writable: false, reason: `signer ${short(this.signerPublicKey)} is not the contract relayer ${short(relayer)}` });
     }
     return this.set({ ...base, onChainWasmHash: onChain, writable: true, reason: "ledger matches artifacts" });
   }

@@ -1,6 +1,6 @@
 // Types mirror the responses of src/api.ts, src/store.ts, src/guard.ts and src/artifacts.ts in the backend.
 
-export type JobStatus = "queued" | "signed" | "sent" | "confirmed" | "already-applied" | "failed";
+export type JobStatus = "queued" | "signed" | "sent" | "confirmed" | "already-applied" | "failed" | "expired";
 
 export interface GuardSnapshot {
   writable: boolean;
@@ -26,7 +26,7 @@ export interface PriceEvent {
   round: number;
   price: string; // integer string, 7 decimals
   emitted_at: number | null;
-  payload_version: 1 | 2;
+  payload_version: 1 | 2 | 3;
   ledger: number;
   ledger_closed_at: string;
   tx_hash: string;
@@ -95,13 +95,13 @@ export async function fetchLatestPrice(s?: AbortSignal): Promise<PriceEvent | nu
 
 export interface SubmitOutcome {
   status: number;
-  body: { replayed?: boolean; job?: Job; error?: string };
+  body: { replayed?: boolean; job?: Job; error?: string; reason?: string };
 }
 
-export async function submitRound(idempotencyKey: string, round: number, price: string): Promise<SubmitOutcome> {
+export async function submitRound(token: string, idempotencyKey: string, round: number, price: string): Promise<SubmitOutcome> {
   const res = await fetch("/v1/rounds", {
     method: "POST",
-    headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
+    headers: { "content-type": "application/json", "idempotency-key": idempotencyKey, authorization: `Bearer ${token}` },
     body: JSON.stringify({ round, price }),
   });
   const body = (await res.json().catch(() => ({ error: "non_json_response" }))) as SubmitOutcome["body"];

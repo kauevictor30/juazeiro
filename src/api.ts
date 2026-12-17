@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import path from "node:path";
@@ -14,6 +15,8 @@ interface Deps {
   registry: ArtifactRegistry;
   /** Absent in read-only mode (JUAZEIRO_READ_ONLY=1): no signer, no relayer. */
   writes?: { guard: UpgradeGuard; relayer: Relayer };
+  /** Bearer token for POST /v1/rounds; without it the route stays closed. */
+  apiToken?: string;
   contract: string;
   network: string;
   /** Built dashboard (web/dist). When set, non-API GETs are served from it, so one URL hosts both. */
@@ -81,10 +84,16 @@ async function handle(req: IncomingMessage, res: ServerResponse, d: Deps): Promi
   }
 
   // Manual/agent submission. Idempotency-Key semantics: same key + same body → same job;
-  // same key + different body → 409.
+  // same key + different body → 409. Rounds go through the scheduler's checks (Relayer.propose).
   if (req.method === "POST" && url.pathname === "/v1/rounds") {
     if (!d.writes) {
       return send(res, 503, { error: "read_only_mode", message: "This instance runs with JUAZEIRO_READ_ONLY=1 and does not submit rounds." });
+    }
+    if (!d.apiToken) {
+      return send(res, 403, { error: "rounds_api_disabled", message: "Set JUAZEIRO_API_TOKEN to enable manual rounds." });
+    }
+    if (!bearerMatches(req.headers.authorization, d.apiToken)) {
+      return send(res, 401, { error: "unauthorized" });
     }
     const key = req.headers["idempotency-key"];
     if (typeof key !== "string" || !/^[\w:.-]{1,128}$/.test(key)) {
@@ -101,7 +110,9 @@ async function handle(req: IncomingMessage, res: ServerResponse, d: Deps): Promi
     if (!Number.isSafeInteger(round) || round <= 0 || !/^[1-9]\d{0,30}$/.test(price)) {
       return send(res, 400, { error: "round must be a positive integer, price a positive integer string (7 decimals)" });
     }
-    const { job, created, conflict } = d.writes.relayer.enqueue(`api:${key}`, round, BigInt(price));
+    const proposal = d.writes.relayer.propose(`api:${key}`, round, BigInt(price));
+    if (!proposal.ok) return send(res, 422, { error: "round_rejected", reason: proposal.reason });
+    const { job, created, conflict } = proposal;
     if (conflict) return send(res, 409, { error: "idempotency_key_reused_with_different_payload", job: strip(job) });
     return send(res, created ? 202 : 200, { replayed: !created, job: strip(job) });
   }
@@ -135,6 +146,13 @@ async function serveStatic(res: ServerResponse, root: string, pathname: string):
   } catch {
     send(res, 404, { error: "not_found" });
   }
+}
+
+/** Constant-time compare; hashing first makes both sides the same length. */
+function bearerMatches(header: string | undefined, token: string): boolean {
+  const given = header?.startsWith("Bearer ") ? header.slice(7) : "";
+  const digest = (s: string) => createHash("sha256").update(s).digest();
+  return timingSafeEqual(digest(given), digest(token));
 }
 
 function strip<T extends { tx_xdr?: unknown }>(job: T) {
