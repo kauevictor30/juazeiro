@@ -31,6 +31,9 @@ Caatinga's own docs say its scope ends at "resolved contract IDs", and HTTP APIs
 application. Juazeiro is that application layer, built for a backend that must survive `ctg upgrade` and
 `ctg deploy --upgrade` without a restart.
 
+<p align="center"><img src="docs/assets/demo/dashboard.png" width="900" alt="Juazeiro dashboard: Upgrade Guard, latest XLM/USD price and price history from the testnet contract"></p>
+<p align="center"><sub>The dashboard on testnet, served read-only from the API port. The prices come from demo rounds with the mock feed.</sub></p>
+
 ## 🧩 Components
 
 ```mermaid
@@ -45,6 +48,11 @@ flowchart LR
     L --> D[(SQLite jobs)]
     I --> D
     D --> H[HTTP API]
+    H --> W[Dashboard]
+    S -.->|admin, relayer, paused| W
+    K[Wallet<br/>Varial · xBull · Albedo] -->|signs pause / resume| S
+    W --- K
+    S -->|SEP-40 lastprice / price| C[Consumer contracts and apps]
 ```
 
 | Component | What it does |
@@ -52,8 +60,9 @@ flowchart LR
 | **Artifact registry** (`src/artifacts.ts`) | Reads `caatinga.artifacts.json` through `@caatinga/core`'s `readArtifacts` (schema-validated), hot-reloads it, and only swaps to a *valid* snapshot (last-good wins). No contract ID is hardcoded anywhere. |
 | **Upgrade Guard** (`src/guard.ts`) | A fail-closed circuit breaker. Before every write it compares the **on-chain WASM hash** with the artifact's `wasmHash`. If they differ (an upgrade is mid-flight) or it cannot tell (RPC down), writes pause and reads continue. When the two agree again, writes resume on their own. |
 | **Relayer** (`src/relayer.ts`) | Publishes XLM/USD every round. Stale readings and one-off spikes are held back before signing (a move is accepted once the next reading confirms it). Uses write-ahead job states (`queued → signed → sent → confirmed`). The signed envelope is persisted **before** it is sent; after a restart it is resent only if the contract and WASM it was simulated against are still on-chain, otherwise it is rebuilt. Rounds land strictly in order, so a retried round is never overtaken. |
-| **Lineage indexer** (`src/indexer.ts`) | Follows the current contract ID **plus every ID in `history[]`**, so a redeploy does not split the price series. Lineages longer than 5 IDs are split across `getEvents` filters (up to 25). Tags each event with its payload version (v1/v2). |
+| **Lineage indexer** (`src/indexer.ts`) | Follows the current contract ID **plus every ID in `history[]`**, so a redeploy does not split the price series. Lineages longer than 5 IDs are split across `getEvents` filters (up to 25). Tags each event with its payload version (v1/v2/v3). |
 | **HTTP API** (`src/api.ts`) | `/health`, `/v1/prices`, `/v1/prices/latest`, `/v1/lineage`, `/v1/jobs`, `POST /v1/rounds` (with `Idempotency-Key`). |
+| **Dashboard** (`web/`) | Guard state, latest price, price history, lineage and jobs from the API. A wallet card connects Varial, xBull, Albedo and others, reads `admin()` / `relayer()` / `paused()` to show the wallet's role, and lets the admin pause or resume with a transaction the wallet signs. |
 
 ## 🔁 Idempotency: three layers
 
