@@ -131,3 +131,4 @@ input[aria-invalid="true"] { border-color: var(--red); }
 .result-ok { border-color: var(--green); color: var(--green-bright); }
 .result-warn { border-color: var(--amber); color: var(--amber); }
 .result-err { border-color: var(--red); color: var(--red); }
+.wallet-address { flex: 1; min-width: 0; overflow-wrap: anywhere; align-self: center; }

@@ -18,6 +18,7 @@ export interface Health {
   guard: GuardSnapshot | null; // null when the backend runs with JUAZEIRO_READ_ONLY=1 (no signer, no guard)
   contract: { name: string; network: string; contractId: string; wasmHash: string; upgradeStrategy: string };
   indexer: { latestLedger: number };
+  rpc: { url: string; networkPassphrase: string } | null; // public RPC from caatinga.config.ts, for the wallet card
 }
 
 export interface PriceEvent {

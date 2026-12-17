@@ -27,9 +27,16 @@ Service status and Upgrade Guard state. `status` is `"degraded"` whenever writes
     "wasmHash": "5cce7f52…2aa5",
     "upgradeStrategy": "redeploy"
   },
-  "indexer": { "latestLedger": 6160177 }
+  "indexer": { "latestLedger": 6160177 },
+  "rpc": {
+    "url": "https://soroban-testnet.stellar.org",
+    "networkPassphrase": "Test SDF Network ; September 2015"
+  }
 }
 ```
+
+`rpc` is the public RPC endpoint and passphrase from `caatinga.config.ts`. The dashboard uses it to read the contract
+and to have a wallet sign for the same network. It is never `JUAZEIRO_RPC_URL`, which may carry a provider key.
 
 Possible `guard.reason` values when `writable` is `false`:
 

@@ -247,12 +247,14 @@ test("api: read-only mode serves reads and refuses rounds with 503", async () =>
     current: { contractId: "CTEST", wasmHash: "abc", upgradeStrategy: "in-place" },
     lineage: () => [],
   } as unknown as ArtifactRegistry;
-  const server = startApi(0, { store: new Store(tmpDb()), registry, contract: "oracle", network: "testnet" });
+  const rpc = { url: "https://soroban-testnet.stellar.org", networkPassphrase: Networks.TESTNET };
+  const server = startApi(0, { store: new Store(tmpDb()), registry, contract: "oracle", network: "testnet", rpc });
   await new Promise((resolve) => server.once("listening", resolve));
   const base = `http://localhost:${(server.address() as AddressInfo).port}`;
   try {
     const health = await (await fetch(`${base}/health`)).json();
     assert.equal(health.status, "ok");
+    assert.deepEqual(health.rpc, rpc); // the dashboard's wallet signs for this network
     assert.equal(health.writes, "disabled (read-only)");
     assert.equal(health.guard, null);
 

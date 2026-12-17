@@ -19,6 +19,11 @@ interface Deps {
   apiToken?: string;
   contract: string;
   network: string;
+  /**
+   * Public RPC endpoint and passphrase from caatinga.config.ts, so the dashboard can read the contract and have a wallet
+   * sign for the same network. Never JUAZEIRO_RPC_URL, which may carry a provider key.
+   */
+  rpc?: { url: string; networkPassphrase: string };
   /** Built dashboard (web/dist). When set, non-API GETs are served from it, so one URL hosts both. */
   webDir?: string;
 }
@@ -58,6 +63,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, d: Deps): Promi
       guard: g ?? null,
       contract: { name: d.contract, network: d.network, contractId: a.contractId, wasmHash: a.wasmHash, upgradeStrategy: a.upgradeStrategy },
       indexer: { latestLedger: Number(d.store.get("indexer.latestLedger") ?? 0) },
+      rpc: d.rpc ?? null,
     });
   }
 

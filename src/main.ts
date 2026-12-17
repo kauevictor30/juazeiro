@@ -75,6 +75,7 @@ async function main() {
     apiToken: config.apiToken,
     contract: config.contract,
     network: config.network,
+    rpc: { url: network.rpcUrl, networkPassphrase: network.networkPassphrase },
     webDir: config.webDir,
   });
 
