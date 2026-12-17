@@ -420,7 +420,17 @@ mod test {
     }
 
     fn setup() -> Setup {
-        let env = Env::default();
+        setup_in(Env::default())
+    }
+
+    /// For property tests: hundreds of cases, so no snapshot file per case.
+    fn setup_without_snapshot() -> Setup {
+        setup_in(Env::new_with_config(soroban_sdk::testutils::EnvTestConfig {
+            capture_snapshot_at_drop: false,
+        }))
+    }
+
+    fn setup_in(env: Env) -> Setup {
         env.mock_all_auths();
         env.ledger().with_mut(|l| l.timestamp = NOW);
         let admin = Address::generate(&env);
@@ -759,5 +769,85 @@ mod test {
         env.ledger().with_mut(|l| l.timestamp = NOW + 30);
         client.submit(&(NOW + 30), &1_300);
         assert_eq!(client.latest(), 1_300);
+    }
+
+    /// The rules `submit` must follow, written independently of the contract code.
+    fn expected(paused: bool, last: u64, now: u64, round: u64, price: i128) -> Result<(), OracleError> {
+        if paused {
+            Err(OracleError::Paused)
+        } else if price <= 0 {
+            Err(OracleError::InvalidPrice)
+        } else if round <= last {
+            Err(OracleError::StaleRound)
+        } else if round > now.saturating_add(MAX_FUTURE_SECS) {
+            Err(OracleError::RoundInFuture)
+        } else if round < now.saturating_sub(MAX_AGE_SECS) {
+            Err(OracleError::ObservationTooOld)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Rounds near the edges of the window, plus anything in u64.
+    fn round_near(now: u64) -> impl proptest::strategy::Strategy<Value = u64> {
+        use proptest::prelude::*;
+        prop_oneof![
+            (-400i64..100).prop_map(move |d| now.saturating_add_signed(d)),
+            any::<u64>(),
+        ]
+    }
+
+    proptest::proptest! {
+        #![proptest_config(proptest::prelude::ProptestConfig::with_cases(256))]
+
+        #[test]
+        fn prop_submit_follows_the_round_and_price_rules(
+            prior in proptest::option::of(-300i64..0),
+            paused in proptest::bool::weighted(0.1),
+            round in round_near(NOW),
+            price in proptest::prelude::any::<i128>(),
+        ) {
+            let s = setup_without_snapshot();
+            let last = match prior {
+                Some(d) => {
+                    let r = NOW.saturating_add_signed(d);
+                    s.client.submit(&r, &1_000);
+                    r
+                }
+                None => 0,
+            };
+            if paused {
+                s.client.pause();
+            }
+
+            let got = s.client.try_submit(&round, &price).map(|_| ()).map_err(|e| e.unwrap());
+            proptest::prop_assert_eq!(got, expected(paused, last, NOW, round, price));
+            if got.is_ok() {
+                proptest::prop_assert_eq!(s.client.last_round(), round);
+                proptest::prop_assert_eq!(s.client.latest(), price);
+            } else {
+                proptest::prop_assert_eq!(s.client.last_round(), last); // a refused submit changes nothing
+            }
+        }
+
+        #[test]
+        fn prop_an_accepted_round_can_never_land_again(
+            offset in -300i64..=30,
+            price in 1i128..i128::MAX,
+            replay_price in proptest::prelude::any::<i128>(),
+            later in 0u64..10_000,
+        ) {
+            let s = setup_without_snapshot();
+            let round = NOW.saturating_add_signed(offset);
+            s.client.submit(&round, &price);
+            s.env.ledger().with_mut(|l| l.timestamp = NOW + later);
+            let replay = s.client.try_submit(&round, &replay_price).map(|_| ()).map_err(|e| e.unwrap());
+            if replay_price > 0 {
+                proptest::prop_assert_eq!(replay, Err(OracleError::StaleRound));
+            } else {
+                proptest::prop_assert_eq!(replay, Err(OracleError::InvalidPrice));
+            }
+            proptest::prop_assert_eq!(s.client.latest(), price);
+        }
     }
 }

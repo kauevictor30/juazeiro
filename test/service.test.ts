@@ -494,3 +494,60 @@ test("relayer: a heartbeat longer than the contract resolution is refused at sta
   assert.doesNotThrow(() => make(RESOLUTION_SECS * 1000 - 30_000));
   assert.throws(() => make(RESOLUTION_SECS * 1000), /contract resolution/);
 });
+
+/** Seeded PRNG (mulberry32): generated cases, but a failure reproduces with the same seed. */
+function rng(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+test("property: propose accepts a round only inside the contract window, and a replay never adds a job", () => {
+  const random = rng(17);
+  const now = 1_800_000_000_000;
+  mock.timers.enable({ apis: ["Date"], now });
+  try {
+    for (let i = 0; i < 300; i++) {
+      const offset = Math.round((random() - 0.5) * 2 * 3_600); // ±1 h around now
+      const round = random() < 0.05 ? Number.MAX_SAFE_INTEGER : now / 1000 + offset;
+      const price = BigInt(1 + Math.floor(random() * 1e10));
+      const store = new Store(":memory:");
+      const relayer = relayerWith(store);
+
+      const inWindow = round <= now / 1000 + 30 && round * 1000 >= now - OPTS.maxJobAgeMs;
+      const first = relayer.propose("k", round, price);
+      assert.equal(first.ok, inWindow, `round offset ${offset}s`);
+      if (!first.ok) {
+        assert.equal(store.openJobs().length, 0);
+        continue;
+      }
+      const replay = relayer.propose("k", round, price + 1n);
+      assert.ok(replay.ok && !replay.created && replay.conflict);
+      assert.equal(store.openJobs().length, 1);
+    }
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("property: a price outside the deviation band is held until a reading confirms it", () => {
+  const random = rng(42);
+  const pct = 10;
+  for (let i = 0; i < 1_000; i++) {
+    const last = BigInt(1_000 + Math.floor(random() * 1e10));
+    const move = (random() - 0.5) * 0.6; // up to ±30%
+    const price = last + BigInt(Math.round(Number(last) * move));
+    const sanity = new PriceSanity(pct, last);
+
+    const diff = price > last ? price - last : last - price;
+    const within = Number(diff) * 100 <= Number(last) * pct;
+    assert.equal(sanity.check(price).ok, within, `last ${last}, price ${price}`);
+    if (!within) {
+      const confirm = price + BigInt(Math.round(Number(price) * (random() - 0.5) * 0.1)); // within ±5% of it
+      assert.equal(sanity.check(confirm).ok, true, `confirm ${confirm} after ${price}`);
+    }
+  }
+});

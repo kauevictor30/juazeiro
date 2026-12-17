@@ -11,6 +11,7 @@ crate-type = ["cdylib"]
 soroban-sdk = "27.0.6"
 
 [dev-dependencies]
+proptest = "1"
 soroban-sdk = { version = "27.0.6", features = ["testutils"] }
 
 [profile.release]
