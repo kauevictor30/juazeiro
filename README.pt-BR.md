@@ -31,6 +31,9 @@ A própria documentação do Caatinga diz que o escopo dele termina nos "IDs de 
 assíncronos ficam por conta da aplicação. O Juazeiro é essa camada de aplicação, feita para um backend que precisa
 sobreviver a `ctg upgrade` e `ctg deploy --upgrade` sem reiniciar.
 
+<p align="center"><img src="docs/assets/demo/dashboard.png" width="900" alt="Dashboard do Juazeiro: Upgrade Guard, último preço XLM/USD e histórico de preços do contrato na testnet"></p>
+<p align="center"><sub>O dashboard na testnet, servido em modo read-only pela porta da API. Os preços vêm de rodadas de demonstração com o feed mock.</sub></p>
+
 ## 🧩 Componentes
 
 ```mermaid
@@ -45,6 +48,11 @@ flowchart LR
     L --> D[(Jobs no SQLite)]
     I --> D
     D --> H[API HTTP]
+    H --> W[Dashboard]
+    S -.->|admin, relayer, paused| W
+    K[Carteira<br/>Varial · xBull · Albedo] -->|assina pausar / retomar| S
+    W --- K
+    S -->|SEP-40 lastprice / price| C[Contratos e apps consumidores]
 ```
 
 | Componente | O que faz |
@@ -52,8 +60,9 @@ flowchart LR
 | **Registro de artefatos** (`src/artifacts.ts`) | Lê o `caatinga.artifacts.json` com o `readArtifacts` do `@caatinga/core` (com validação de schema), recarrega o arquivo a quente e só troca para um snapshot *válido* (vale o último bom). Nenhum ID de contrato fica fixo no código. |
 | **Upgrade Guard** (`src/guard.ts`) | Um disjuntor que falha fechado. Antes de cada escrita, compara o **hash do WASM on-chain** com o `wasmHash` do artefato. Se forem diferentes (upgrade em andamento) ou se não der para saber (RPC fora), as escritas pausam e as leituras continuam. Quando os dois voltam a bater, as escritas voltam sozinhas. |
 | **Relayer** (`src/relayer.ts`) | Publica XLM/USD a cada rodada. Leituras velhas e picos isolados são barrados antes da assinatura (um movimento é aceito quando a leitura seguinte confirma). Usa estados de job com write-ahead (`queued → signed → sent → confirmed`). O envelope assinado é salvo **antes** de ser enviado; depois de reiniciar, ele só é reenviado se o contrato e o WASM contra os quais foi simulado ainda estiverem on-chain, senão é reconstruído. Os rounds entram estritamente em ordem, então um round repetido nunca é ultrapassado. |
-| **Indexador de linhagem** (`src/indexer.ts`) | Acompanha o ID de contrato atual **e todos os IDs do `history[]`**, então um redeploy não quebra a série de preços. Linhagens com mais de 5 IDs são divididas em vários filtros do `getEvents` (até 25). Marca cada evento com a versão do payload (v1/v2). |
+| **Indexador de linhagem** (`src/indexer.ts`) | Acompanha o ID de contrato atual **e todos os IDs do `history[]`**, então um redeploy não quebra a série de preços. Linhagens com mais de 5 IDs são divididas em vários filtros do `getEvents` (até 25). Marca cada evento com a versão do payload (v1/v2/v3). |
 | **API HTTP** (`src/api.ts`) | `/health`, `/v1/prices`, `/v1/prices/latest`, `/v1/lineage`, `/v1/jobs`, `POST /v1/rounds` (com `Idempotency-Key`). |
+| **Dashboard** (`web/`) | Estado do guard, último preço, histórico, linhagem e jobs vindos da API. Um card de carteira conecta Varial, xBull, Albedo e outras, lê `admin()` / `relayer()` / `paused()` para mostrar o papel da carteira e deixa o admin pausar ou retomar com uma transação que a própria carteira assina. |
 
 ## 🔁 Idempotência em três camadas
 
