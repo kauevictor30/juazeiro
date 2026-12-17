@@ -57,6 +57,12 @@ export class Indexer {
           : { startLedger: Math.max(1, (await withRetry(() => this.chain.latestLedger())) - this.backfillLedgers) };
         const res = await withRetry(() => this.chain.priceEvents(ids, from));
         const inserted = this.store.saveEvents(res.events);
+        const corrected = this.store.applyCorrections(res.corrections);
+        if (corrected) {
+          log.warn(`applied ${corrected} price correction(s) from the admin`, {
+            rounds: res.corrections.map((c) => `${c.round}: ${c.oldPrice} -> ${c.newPrice}`),
+          });
+        }
         this.store.set("indexer.cursor", res.cursor);
         this.store.set("indexer.latestLedger", String(res.latestLedger));
         if (inserted) {
@@ -67,7 +73,7 @@ export class Indexer {
             payloadVersion: last.payloadVersion,
           });
         }
-        if (res.events.length < 200) break;
+        if (res.fetched < 200) break;
       }
     } catch (err) {
       log.warn("indexer pass failed, will retry", { error: err instanceof Error ? err.message : String(err) });

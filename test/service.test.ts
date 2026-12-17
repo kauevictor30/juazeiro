@@ -17,7 +17,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { startApi } from "../src/api.ts";
 import type { ArtifactRegistry } from "../src/artifacts.ts";
-import { ChainError, decodePriceData, envelopeWasmHash, priceEventFilters, type Chain } from "../src/chain.ts";
+import { ChainError, decodeCorrection, decodePriceData, envelopeWasmHash, priceEventFilters, type Chain } from "../src/chain.ts";
 import { UpgradeGuard } from "../src/guard.ts";
 import { median, PriceSanity, type PriceFeed } from "../src/price-feed.ts";
 import { RESOLUTION_SECS, Relayer } from "../src/relayer.ts";
@@ -552,4 +552,32 @@ test("property: a price outside the deviation band is held until a reading confi
       assert.equal(sanity.check(confirm).ok, true, `confirm ${confirm} after ${price}`);
     }
   }
+});
+
+test("store: an admin correction rewrites the indexed price and keeps the original", () => {
+  const store = new Store(tmpDb());
+  const event = {
+    id: "1-0",
+    contractId: "C1",
+    ledger: 1,
+    ledgerClosedAt: "2026-12-17T00:00:00Z",
+    txHash: "h",
+    round: 1_797_500_000,
+    price: 9_990_000n,
+    payloadVersion: 3 as const,
+  };
+  store.saveEvents([event]);
+  // #[contractevent] PriceCorrected: data is a map with sorted symbol keys.
+  const data = xdr.ScVal.scvMap([
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("new_price"), val: nativeToScVal(1_200_000n, { type: "i128" }) }),
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("old_price"), val: nativeToScVal(9_990_000n, { type: "i128" }) }),
+  ]);
+  const correction = { id: "2-0", contractId: "C1", ledger: 2, round: event.round, ...decodeCorrection(data) };
+  assert.deepEqual([correction.oldPrice, correction.newPrice], [9_990_000n, 1_200_000n]);
+
+  assert.equal(store.applyCorrections([correction]), 1);
+  assert.equal(store.applyCorrections([correction]), 0); // re-indexing the same page changes nothing
+  const [row] = store.prices(1) as { price: string; corrected_from: string | null }[];
+  assert.equal(row?.price, "1200000");
+  assert.equal(row?.corrected_from, "9990000");
 });

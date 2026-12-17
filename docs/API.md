@@ -65,6 +65,7 @@ Indexed price events across the whole lineage, newest first.
       "price": "1239660",
       "emitted_at": 1796824245,
       "payload_version": 2,
+      "corrected_from": null,
       "ledger": 6160119,
       "ledger_closed_at": "2026-12-09T13:50:45Z",
       "tx_hash": "9e6b5d7d02a359630db29d2984f2aa521867849dfc49c04dca74d3f41c5d7dbc"
@@ -81,6 +82,9 @@ series stays continuous across an in-place upgrade:
 | `1` | `price` (default build) | `null` |
 | `2` | `(price, ledger_timestamp)` (v2 WASM before `#[contractevent]`) | ledger timestamp |
 | `3` | `{ price, ledger_timestamp }` (`#[contractevent]`, `--features v2`) | ledger timestamp |
+
+`corrected_from` is `null` unless the admin corrected the round with `correct_last_price`: then `price` is the
+corrected value and `corrected_from` the price the relayer first published.
 
 ## `GET /v1/prices/latest`
 

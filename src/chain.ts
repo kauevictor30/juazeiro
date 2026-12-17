@@ -66,6 +66,21 @@ export interface PriceEvent {
  */
 export type PayloadVersion = 1 | 2 | 3;
 
+/** `PriceCorrected`: the admin replaced the price of round `round` (always the latest one at that time). */
+export interface PriceCorrection {
+  id: string;
+  contractId: string;
+  ledger: number;
+  round: number;
+  oldPrice: bigint;
+  newPrice: bigint;
+}
+
+export function decodeCorrection(value: xdr.ScVal): { oldPrice: bigint; newPrice: bigint } {
+  const data = scValToNative(value) as { old_price: bigint; new_price: bigint };
+  return { oldPrice: data.old_price, newPrice: data.new_price };
+}
+
 export function decodePriceData(value: xdr.ScVal): { price: bigint; emittedAt?: number; payloadVersion: PayloadVersion } {
   const data = scValToNative(value) as bigint | [bigint, bigint] | { price: bigint; ledger_timestamp: bigint };
   if (typeof data === "bigint") return { price: data, payloadVersion: 1 };
@@ -88,7 +103,8 @@ export function priceEventFilters(contractIds: string[]) {
       "permanent"
     );
   }
-  const topics = [[xdr.ScVal.scvSymbol("price").toXDR("base64"), "*"]];
+  // `("price", round)` publishes a round; `("price_corrected", round)` is the admin fixing the latest one.
+  const topics = ["price", "price_corrected"].map((name) => [xdr.ScVal.scvSymbol(name).toXDR("base64"), "*"]);
   const filters = [];
   for (let i = 0; i < contractIds.length; i += IDS_PER_FILTER) {
     filters.push({ type: "contract" as const, contractIds: contractIds.slice(i, i + IDS_PER_FILTER), topics });
@@ -217,22 +233,21 @@ export class Chain {
   async priceEvents(
     contractIds: string[],
     from: { startLedger: number } | { cursor: string }
-  ): Promise<{ events: PriceEvent[]; cursor: string; latestLedger: number }> {
+  ): Promise<{ events: PriceEvent[]; corrections: PriceCorrection[]; fetched: number; cursor: string; latestLedger: number }> {
     const filters = priceEventFilters(contractIds);
     const res = await this.server.getEvents(
       "cursor" in from ? { filters, cursor: from.cursor, limit: 200 } : { filters, startLedger: from.startLedger, limit: 200 }
     );
-    const events = res.events.map(
-      (e): PriceEvent => ({
-        id: e.id,
-        contractId: e.contractId?.contractId() ?? "",
-        ledger: e.ledger,
-        ledgerClosedAt: e.ledgerClosedAt,
-        txHash: e.txHash,
-        round: Number(scValToNative(e.topic[1]!)),
-        ...decodePriceData(e.value),
-      })
-    );
-    return { events, cursor: res.cursor, latestLedger: res.latestLedger };
+    const events: PriceEvent[] = [];
+    const corrections: PriceCorrection[] = [];
+    for (const e of res.events) {
+      const base = { id: e.id, contractId: e.contractId?.contractId() ?? "", ledger: e.ledger, round: Number(scValToNative(e.topic[1]!)) };
+      if (scValToNative(e.topic[0]!) === "price_corrected") {
+        corrections.push({ ...base, ...decodeCorrection(e.value) });
+      } else {
+        events.push({ ...base, ledgerClosedAt: e.ledgerClosedAt, txHash: e.txHash, ...decodePriceData(e.value) });
+      }
+    }
+    return { events, corrections, fetched: res.events.length, cursor: res.cursor, latestLedger: res.latestLedger };
   }
 }

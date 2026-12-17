@@ -118,6 +118,13 @@ round lands at least every `heartbeat + round` = 270 s, inside the 300 s resolut
 for every recent `t`. The relayer refuses to start when `heartbeat + round` exceeds the resolution. When it cannot
 publish (feed down, writes paused), `price` returns `None` for the gap instead of a stale value.
 
+**Correcting a wrong price.** `correct_last_price(round, price)` lets the admin replace the price of the latest round
+when the relayer published a wrong one. It is refused for any other round (`NotLastRound`), for a non-positive price,
+and once the round is more than `MAX_AGE_SECS` (300 s) old (`ObservationTooOld`): past that, consumers have already
+acted on it and a new round is the fix. It works while paused, so the emergency path is pause → correct → resume. It
+updates `latest`, `lastprice` and the round in the history, and emits `PriceCorrected { round, old_price, new_price }`
+(topics `("price_corrected", round)`), which the indexer applies to its copy, keeping the original in `corrected_from`.
+
 An instance upgraded in place from a version without history starts its history from its last round, and reports the
 default `decimals` and `resolution`.
 
