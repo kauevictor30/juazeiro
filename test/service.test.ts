@@ -267,7 +267,8 @@ test("api: read-only mode serves reads and refuses rounds with 503", async () =>
     assert.equal(round.status, 503);
     assert.equal((await round.json()).error, "read_only_mode");
 
-    assert.equal((await fetch(`${base}/v1/lineage`)).status, 200);
+    const lineage = await (await fetch(`${base}/v1/lineage`)).json();
+    assert.deepEqual(lineage.gaps, []);
   } finally {
     server.close();
   }

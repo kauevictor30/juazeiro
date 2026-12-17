@@ -48,6 +48,7 @@ export interface Lineage {
   contract: string;
   network: string;
   members: LineageMember[];
+  gaps: { fromLedger: number; toLedger: number; detectedAt: string }[]; // ledgers the indexer never read
 }
 
 export interface Job {

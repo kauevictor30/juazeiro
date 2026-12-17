@@ -82,6 +82,8 @@ async function handle(req: IncomingMessage, res: ServerResponse, d: Deps): Promi
       contract: d.contract,
       network: d.network,
       members: d.registry.lineage().map((m) => ({ ...m, indexedEvents: counts[m.contractId] ?? 0 })),
+      // Ledgers the indexer never read because the RPC had dropped them: the series has holes there.
+      gaps: d.store.gaps(),
     });
   }
 
