@@ -62,12 +62,16 @@ resolved, which is where Caatinga's documented scope ends.
 ### Write path (one round)
 
 ```
-scheduleRound ── slot = floor(now / roundMs), key = "round:<slot>"
+scheduleRound ── round = unix seconds at the slot start, key = "round:<round>"
+   │  propose(): round window + deviation check (POST /v1/rounds takes the same path)
    │  INSERT ... ON CONFLICT DO NOTHING            ← idempotency layer 1
+   ├─ queued longer than JUAZEIRO_MAX_JOB_AGE_MS → "expired" (missed round, never backfilled)
    ▼
 queued ── guard.snapshot.writable && guard.check() (live re-check)
    │  simulate (prepareTransaction) + sign
-   │    └─ StaleRound from simulation → "already-applied"  ← layer 3 (contract)
+   │    ├─ StaleRound + ledger holds this round and price → "already-applied"  ← layer 3 (contract)
+   │    ├─ StaleRound + anything else on the ledger → "failed" (another writer got ahead)
+   │    └─ Paused → stays queued until unpause or expiry
    ▼
 signed ── tx_hash + tx_xdr persisted BEFORE network I/O  ← layer 2
    │  sendTransaction (retry: 503, TRY_AGAIN_LATER, txBadSeq)

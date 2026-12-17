@@ -16,9 +16,11 @@ import {
  * - retryable:   transport/RPC hiccups, TRY_AGAIN_LATER, timeouts. Safe to retry with backoff.
  * - stale-round: contract said OracleError::StaleRound (#1) — the round is already on-chain or
  *                superseded. For an idempotent writer this means "nothing left to do".
+ * - paused:      contract said OracleError::Paused (#5) — the admin stopped submissions. Hold the
+ *                job; it lands after unpause or expires.
  * - permanent:   anything else from the contract or a malformed request. Retrying cannot help.
  */
-export type ChainErrorKind = "retryable" | "stale-round" | "permanent";
+export type ChainErrorKind = "retryable" | "stale-round" | "paused" | "permanent";
 
 export class ChainError extends Error {
   constructor(
@@ -36,6 +38,7 @@ export function isRetryable(err: unknown): boolean {
 
 function classifyContractError(message: string): ChainErrorKind {
   if (/Error\(Contract, #1\)/.test(message)) return "stale-round";
+  if (/Error\(Contract, #5\)/.test(message)) return "paused";
   if (/Error\(Contract, #\d+\)/.test(message)) return "permanent";
   return "retryable";
 }

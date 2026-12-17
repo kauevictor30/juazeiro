@@ -7,10 +7,11 @@ import type { PriceEvent } from "./chain.ts";
  * Job lifecycle (write-ahead):
  *   queued ──sign──▶ signed (tx_hash persisted) ──send──▶ sent ──▶ confirmed
  *                                                         └──▶ already-applied | failed
+ *   queued ──older than the max job age──▶ expired (recorded as a missed round, never backfilled)
  * The hash is written BEFORE the network call, so a crash at any point is recoverable by
  * asking the RPC about that exact hash instead of blindly submitting a second transaction.
  */
-export type JobStatus = "queued" | "signed" | "sent" | "confirmed" | "already-applied" | "failed";
+export type JobStatus = "queued" | "signed" | "sent" | "confirmed" | "already-applied" | "failed" | "expired";
 
 export interface Job {
   idem_key: string;
@@ -95,6 +96,14 @@ export class Store {
     return this.db
       .prepare(`SELECT * FROM jobs WHERE status IN ('queued','signed','sent') ORDER BY round ASC`)
       .all() as unknown as Job[];
+  }
+
+  /** Price of the newest round known to be on-chain: the deviation check's reference after a restart. */
+  lastAppliedPrice(): bigint | undefined {
+    const row = this.db
+      .prepare(`SELECT price FROM jobs WHERE status IN ('confirmed','already-applied') ORDER BY round DESC LIMIT 1`)
+      .get() as { price: string } | undefined;
+    return row ? BigInt(row.price) : undefined;
   }
 
   recentJobs(limit: number): Job[] {

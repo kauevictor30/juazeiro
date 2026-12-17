@@ -35,6 +35,7 @@ async function main() {
     const relayer = new Relayer(store, chain, registry, guard, signer, feed, {
       roundMs: config.roundMs,
       maxDeviationPct: config.maxDeviationPct,
+      maxJobAgeMs: config.maxJobAgeMs,
       faultCrashAfterSign: config.faultCrashAfterSign,
     });
     writes = { guard, relayer };
@@ -63,6 +64,7 @@ async function main() {
     store,
     registry,
     writes,
+    apiToken: config.apiToken,
     contract: config.contract,
     network: config.network,
     webDir: config.webDir,

@@ -97,7 +97,7 @@ Every contract instance that has backed this logical contract, current first, bu
 
 Recent relayer jobs, newest round first (`limit`, default 20). Signed envelopes are not exposed.
 
-`status`: `queued` · `signed` · `sent` · `confirmed` · `already-applied` · `failed`
+`status`: `queued` · `signed` · `sent` · `confirmed` · `already-applied` · `failed` · `expired`
 
 ## `POST /v1/rounds`
 
@@ -106,11 +106,15 @@ Submit a price manually, for example from an agent or another service.
 | Header | |
 | --- | --- |
 | `Idempotency-Key` | **required**, `[A-Za-z0-9_:.-]{1,128}` |
+| `Authorization` | **required**, `Bearer <JUAZEIRO_API_TOKEN>` |
+
+The route is off (`403`) unless the server sets `JUAZEIRO_API_TOKEN`.
 
 ```bash
 curl -X POST localhost:8790/v1/rounds \
   -H "Idempotency-Key: my-feed-2026-12-09T14:00" \
-  -d '{"round": 179700000, "price": "1240000"}'
+  -H "Authorization: Bearer $JUAZEIRO_API_TOKEN" \
+  -d "{\"round\": $(date +%s), \"price\": \"1240000\"}"
 ```
 
 | Response | When |
@@ -119,8 +123,13 @@ curl -X POST localhost:8790/v1/rounds \
 | `200 {"replayed": true, "job": {...}}` | Same key, same body: returns the existing job, does nothing new |
 | `409 {"error": "idempotency_key_reused_with_different_payload"}` | Same key, different body |
 | `400` | Missing or invalid key, invalid JSON, or `round`/`price` not positive integers |
+| `401` | Missing or wrong bearer token |
+| `403 {"error": "rounds_api_disabled"}` | `JUAZEIRO_API_TOKEN` is not set on the server |
+| `422 {"error": "round_rejected", "reason": ...}` | Round outside the window, or price failed the deviation check |
 
-`round` must be greater than the contract's `last_round`. Otherwise the contract rejects it and the job
-ends as `already-applied`. Scheduler rounds are `floor(unix_ms / JUAZEIRO_ROUND_MS)`.
-
-> No authentication: this is a demo endpoint. See [SECURITY.md](SECURITY.md#not-in-scope-stated-honestly).
+`round` is the unix time (seconds) the price was observed. It must be at most 30 s in the future and no
+older than `JUAZEIRO_MAX_JOB_AGE_MS`, and greater than the contract's `last_round`. Rounds go through the
+same checks as the scheduler's, whose rounds are the start of each `JUAZEIRO_ROUND_MS` slot. A job that
+waits in the queue past the max age ends as `expired` instead of landing late. If the contract answers
+`StaleRound`, the job is `already-applied` only when the ledger holds that exact round and price;
+otherwise it is `failed`.

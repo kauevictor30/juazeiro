@@ -21,6 +21,28 @@ jobs:
       - run: npm run typecheck
       - run: npm test # contract (v1 + v2) + service unit tests; no keys or network needed
 
+  # The production install (no devDependencies) must boot, the way Render and a container run it.
+  prod-start:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev
+      - name: start read-only and wait for /health
+        env:
+          JUAZEIRO_READ_ONLY: "1"
+        run: |
+          npm start > start.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf localhost:8790/health && exit 0
+            sleep 1
+          done
+          cat start.log
+          exit 1
+
   web:
     runs-on: ubuntu-latest
     defaults:

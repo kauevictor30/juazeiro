@@ -13,6 +13,12 @@ function describe(o: SubmitOutcome): { tone: "ok" | "warn" | "err"; title: strin
       return { tone: "warn", title: "200 Replayed", detail: `Same key and body: existing job returned, nothing new queued.${jobInfo}` };
     case 409:
       return { tone: "err", title: "409 Conflict", detail: "This Idempotency-Key was already used with a different round/price. Generate a new key." };
+    case 401:
+      return { tone: "err", title: "401 Unauthorized", detail: "Wrong or missing API token." };
+    case 403:
+      return { tone: "warn", title: "403 Disabled", detail: "Manual rounds are off on this instance (no JUAZEIRO_API_TOKEN set)." };
+    case 422:
+      return { tone: "err", title: "422 Rejected", detail: o.body.reason ?? "Round or price failed the relayer's checks." };
     case 400:
       return { tone: "err", title: "400 Bad request", detail: o.body.error ?? "Invalid request." };
     case 503:
@@ -27,6 +33,7 @@ export function SubmitRoundForm({ readOnly }: { readOnly: boolean }) {
   const [round, setRound] = useState("");
   const [price, setPrice] = useState("");
   const [key, setKey] = useState(randomKey);
+  const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<SubmitOutcome | null>(null);
   const [networkError, setNetworkError] = useState<string | null>(null);
@@ -34,7 +41,7 @@ export function SubmitRoundForm({ readOnly }: { readOnly: boolean }) {
   const keyValid = IDEMPOTENCY_KEY_RE.test(key);
   const roundValid = /^[1-9]\d{0,15}$/.test(round) && Number.isSafeInteger(Number(round));
   const priceValid = /^[1-9]\d{0,30}$/.test(price);
-  const canSubmit = !readOnly && keyValid && roundValid && priceValid && !busy;
+  const canSubmit = !readOnly && token !== "" && keyValid && roundValid && priceValid && !busy;
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -42,7 +49,7 @@ export function SubmitRoundForm({ readOnly }: { readOnly: boolean }) {
     setBusy(true);
     setNetworkError(null);
     try {
-      setOutcome(await submitRound(key, Number(round), price));
+      setOutcome(await submitRound(token, key, Number(round), price));
     } catch {
       setOutcome(null);
       setNetworkError("Could not reach the service.");
@@ -63,9 +70,14 @@ export function SubmitRoundForm({ readOnly }: { readOnly: boolean }) {
       <form onSubmit={onSubmit} className="form" noValidate>
         <div className="field">
           <label htmlFor={`${uid}-round`}>Round</label>
-          <input id={`${uid}-round`} inputMode="numeric" value={round} onChange={(e) => setRound(e.target.value.trim())} aria-invalid={round !== "" && !roundValid} aria-describedby={`${uid}-round-h`} />
+          <div className="row">
+            <input id={`${uid}-round`} inputMode="numeric" value={round} onChange={(e) => setRound(e.target.value.trim())} aria-invalid={round !== "" && !roundValid} aria-describedby={`${uid}-round-h`} />
+            <button type="button" className="btn btn-ghost" onClick={() => setRound(String(Math.floor(Date.now() / 1000)))}>
+              Now
+            </button>
+          </div>
           <small id={`${uid}-round-h`} className={round !== "" && !roundValid ? "err-text" : "muted"}>
-            Positive integer, greater than the contract's last round.
+            Unix time (seconds) the price was observed. Must be recent and later than the contract's last round.
           </small>
         </div>
         <div className="field">
@@ -85,6 +97,13 @@ export function SubmitRoundForm({ readOnly }: { readOnly: boolean }) {
           </div>
           <small id={`${uid}-key-h`} className={keyValid ? "muted" : "err-text"}>
             1 to 128 characters: letters, digits, _ : . -
+          </small>
+        </div>
+        <div className="field">
+          <label htmlFor={`${uid}-token`}>API token</label>
+          <input id={`${uid}-token`} type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} aria-describedby={`${uid}-token-h`} />
+          <small id={`${uid}-token-h`} className="muted">
+            Value of JUAZEIRO_API_TOKEN on the server. Sent as a Bearer token, never stored.
           </small>
         </div>
         <button type="submit" className="btn btn-primary" disabled={!canSubmit}>

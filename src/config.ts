@@ -26,6 +26,10 @@ export const config = {
   maxPriceAgeMs: num("JUAZEIRO_MAX_PRICE_AGE_MS", 300_000),
   /** A round moving more than this from the last accepted price needs a confirming reading. */
   maxDeviationPct: num("JUAZEIRO_MAX_DEVIATION_PCT", 10),
+  /** Queued jobs older than this expire instead of landing late. Must stay under the contract's MAX_AGE_SECS (300s). */
+  maxJobAgeMs: num("JUAZEIRO_MAX_JOB_AGE_MS", 120_000),
+  /** Bearer token for POST /v1/rounds. Unset = the route is off (fail closed). */
+  apiToken: process.env.JUAZEIRO_API_TOKEN || undefined,
   guardIntervalMs: num("JUAZEIRO_GUARD_INTERVAL_MS", 3_000),
   indexerIntervalMs: num("JUAZEIRO_INDEXER_INTERVAL_MS", 5_000),
   backfillLedgers: num("JUAZEIRO_BACKFILL_LEDGERS", 2_000),

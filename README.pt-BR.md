@@ -14,7 +14,7 @@
 [![Rust](https://img.shields.io/badge/Rust-1.91.1%2B-b7410e?logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)](LICENSE)
 
-[English](README.md) · **Português**
+[English](README.md) · **Português** · [Español](README.es.md)
 
 [▶ Vídeo da demo](https://youtu.be/eaePpmIRGOk) · [Início rápido](#-início-rápido) · [Demo de upgrade](#-demo-upgrade-com-o-serviço-rodando) · [Tratamento de falhas](#-demo-tratamento-de-falhas) · [Contratos implantados](#-implantado-na-testnet) · [Documentação](#-documentação)
 
@@ -57,9 +57,9 @@ flowchart LR
 
 ## 🔁 Idempotência em três camadas
 
-1. **Chave primária no SQLite** sobre a chave de idempotência (`round:<slot>` ou `api:<Idempotency-Key>`). Reiniciar dentro de um slot nunca cria um segundo job.
+1. **Chave primária no SQLite** sobre a chave de idempotência (`round:<timestamp>` ou `api:<Idempotency-Key>`). Reiniciar dentro de um slot nunca cria um segundo job.
 2. **Envelope assinado persistido.** Depois de um crash, o serviço pergunta ao RPC sobre *aquele hash exato*. Se a tx nunca entrou, ele reenvia **os mesmos bytes**, e a rede descarta a duplicata. Se um upgrade ou redeploy entrou depois da assinatura, ele reconstrói a tx ([falhas na janela de upgrade](#falha-injetada-dentro-da-janela-de-upgrade)).
-3. **O próprio contrato** rejeita `round <= last_round` (`OracleError::StaleRound`). O relayer trata isso como "já aplicado", não como erro para tentar de novo.
+3. **O próprio contrato** rejeita `round <= last_round` (`OracleError::StaleRound`). O relayer relê `last_round`/`latest` e só trata como "já aplicado" quando o ledger tem exatamente aquela rodada e aquele preço.
 
 As novas tentativas usam backoff exponencial com jitter e só valem para erros classificados como recuperáveis (transporte, `TRY_AGAIN_LATER`, `txBadSeq`). Erros do contrato nunca são repetidos às cegas.
 
@@ -309,6 +309,8 @@ seguindo `_links.next` e conte `successful == false`.
 | `JUAZEIRO_PRICE_SOURCE` | `coingecko` | `mock` para demos offline |
 | `JUAZEIRO_MAX_PRICE_AGE_MS` | `300000` | leituras do CoinGecko mais velhas que isso são rejeitadas |
 | `JUAZEIRO_MAX_DEVIATION_PCT` | `10` | um movimento maior precisa de uma leitura de confirmação antes de ser assinado |
+| `JUAZEIRO_MAX_JOB_AGE_MS` | `120000` | uma rodada na fila mais velha que isso expira em vez de chegar atrasada (limite do contrato: 300 s) |
+| `JUAZEIRO_API_TOKEN` | — | liga o `POST /v1/rounds` com `Authorization: Bearer <token>`; sem ele, a rota fica fechada |
 | `JUAZEIRO_ROUND_MS` | `30000` | o plano gratuito da CoinGecko limita rodadas mais rápidas |
 | `JUAZEIRO_RPC_URL` | — | sobrescreve o RPC, por exemplo com o proxy instável |
 | `JUAZEIRO_DB` | `./data/juazeiro.db` | arquivo SQLite com jobs e eventos indexados |

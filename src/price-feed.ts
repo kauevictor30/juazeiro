@@ -35,10 +35,13 @@ export function coingecko(maxAgeMs: number): PriceFeed {
  * within the band around it), so a one-off bad tick is dropped but a real market move gets through.
  */
 export class PriceSanity {
-  private last: bigint | undefined;
   private pending: bigint | undefined;
 
-  constructor(private readonly maxDeviationPct: number) {}
+  /** `last` seeds the reference (last price on-chain), so a restart does not wave the first reading through. */
+  constructor(
+    private readonly maxDeviationPct: number,
+    private last?: bigint
+  ) {}
 
   check(price: bigint): { ok: true } | { ok: false; reason: string } {
     if (this.last === undefined || this.within(price, this.last)) return this.accept(price);

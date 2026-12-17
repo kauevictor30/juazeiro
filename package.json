@@ -16,12 +16,12 @@
   },
   "devDependencies": {
     "@caatinga/cli": "^3.14.1",
-    "@caatinga/core": "^3.14.1",
     "@types/node": "^22.20.7",
-    "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "17.5.0"
+    "@caatinga/core": "^3.14.1",
+    "@stellar/stellar-sdk": "17.5.0",
+    "tsx": "^4.23.15"
   }
 }
