@@ -306,7 +306,7 @@ siguiendo `_links.next` y cuenta los `successful == false`.
 | `JUAZEIRO_WEB_DIR` | — | sirve el dashboard compilado (p. ej. `web/dist`) desde el puerto de la API |
 | `JUAZEIRO_NETWORK` | `testnet` | el RPC y la passphrase vienen de `caatinga.config.ts` |
 | `JUAZEIRO_CONTRACT` | `oracle` | nombre en la config/artefactos de Caatinga |
-| `JUAZEIRO_PRICE_SOURCE` | `coingecko` | `mock` para demos sin conexión |
+| `JUAZEIRO_PRICE_SOURCE` | `median` | Mediana de CoinGecko, Kraken y Coinbase (la ronda se omite con menos de 2 respuestas); `coingecko` solo; `mock` para demos sin conexión |
 | `JUAZEIRO_MAX_PRICE_AGE_MS` | `300000` | se rechazan lecturas de CoinGecko más viejas que esto |
 | `JUAZEIRO_MAX_DEVIATION_PCT` | `10` | un movimiento mayor necesita una lectura que lo confirme antes de firmarse |
 | `JUAZEIRO_MAX_JOB_AGE_MS` | `120000` | una ronda encolada más vieja que esto expira en vez de entrar tarde (límite del contrato: 300 s) |

@@ -21,7 +21,8 @@ export const config = {
   port: num("PORT", 8790),
   dbPath: path.resolve(process.env.JUAZEIRO_DB ?? "./data/juazeiro.db"),
   roundMs: num("JUAZEIRO_ROUND_MS", 30_000),
-  priceSource: (process.env.JUAZEIRO_PRICE_SOURCE ?? "coingecko") as "coingecko" | "mock",
+  /** "median" of CoinGecko, Kraken and Coinbase; "coingecko" alone; "mock" for offline demos. */
+  priceSource: (process.env.JUAZEIRO_PRICE_SOURCE ?? "median") as "median" | "coingecko" | "mock",
   /** CoinGecko readings older than this are rejected (stale source). */
   maxPriceAgeMs: num("JUAZEIRO_MAX_PRICE_AGE_MS", 300_000),
   /** A round moving more than this from the last accepted price needs a confirming reading. */

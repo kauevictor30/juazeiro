@@ -19,7 +19,7 @@ import { startApi } from "../src/api.ts";
 import type { ArtifactRegistry } from "../src/artifacts.ts";
 import { ChainError, decodePriceData, envelopeWasmHash, priceEventFilters, type Chain } from "../src/chain.ts";
 import { UpgradeGuard } from "../src/guard.ts";
-import { PriceSanity, type PriceFeed } from "../src/price-feed.ts";
+import { median, PriceSanity, type PriceFeed } from "../src/price-feed.ts";
 import { Relayer } from "../src/relayer.ts";
 import { withRetry } from "../src/retry.ts";
 import { Store } from "../src/store.ts";
@@ -423,4 +423,19 @@ test("api: POST /v1/rounds is closed without a token and runs the scheduler's ch
     closed.close();
     open.close();
   }
+});
+
+test("price feed: the median survives one source down or wrong by 100x, not two down", async () => {
+  const ok = (name: string, price: bigint): PriceFeed => ({ name, fetchPrice: async () => price });
+  const down = (name: string): PriceFeed => ({
+    name,
+    fetchPrice: async () => {
+      throw new Error(`${name} HTTP 503`);
+    },
+  });
+
+  assert.equal(await median([ok("a", 3_000_000n), ok("b", 3_010_000n), ok("c", 2_990_000n)]).fetchPrice(), 3_000_000n);
+  assert.equal(await median([ok("a", 3_000_000n), down("b"), ok("c", 3_020_000n)]).fetchPrice(), 3_010_000n);
+  assert.equal(await median([ok("a", 3_000_000n), ok("b", 300_000_000n), ok("c", 3_010_000n)]).fetchPrice(), 3_010_000n);
+  await assert.rejects(median([ok("a", 3_000_000n), down("b"), down("c")]).fetchPrice(), /only 1 of 3 price sources/);
 });
