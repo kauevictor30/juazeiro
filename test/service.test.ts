@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import type { AddressInfo } from "node:net";
 import {
   Account,
@@ -20,12 +20,19 @@ import type { ArtifactRegistry } from "../src/artifacts.ts";
 import { ChainError, decodePriceData, envelopeWasmHash, priceEventFilters, type Chain } from "../src/chain.ts";
 import { UpgradeGuard } from "../src/guard.ts";
 import { median, PriceSanity, type PriceFeed } from "../src/price-feed.ts";
-import { Relayer } from "../src/relayer.ts";
+import { RESOLUTION_SECS, Relayer } from "../src/relayer.ts";
 import { withRetry } from "../src/retry.ts";
 import { Store } from "../src/store.ts";
 
 const tmpDb = () => path.join(mkdtempSync(path.join(tmpdir(), "juazeiro-")), "t.db");
-const OPTS = { roundMs: 10_000, maxDeviationPct: 10, maxJobAgeMs: 120_000, faultCrashAfterSign: false };
+const OPTS = {
+  roundMs: 10_000,
+  maxDeviationPct: 10,
+  publishDeviationPct: 0.5,
+  heartbeatMs: 240_000,
+  maxJobAgeMs: 120_000,
+  faultCrashAfterSign: false,
+};
 const nowS = () => Math.floor(Date.now() / 1000);
 
 test("retry: transient errors are retried until success", async () => {
@@ -438,4 +445,52 @@ test("price feed: the median survives one source down or wrong by 100x, not two 
   assert.equal(await median([ok("a", 3_000_000n), down("b"), ok("c", 3_020_000n)]).fetchPrice(), 3_010_000n);
   assert.equal(await median([ok("a", 3_000_000n), ok("b", 300_000_000n), ok("c", 3_010_000n)]).fetchPrice(), 3_010_000n);
   await assert.rejects(median([ok("a", 3_000_000n), down("b"), down("c")]).fetchPrice(), /only 1 of 3 price sources/);
+});
+
+test("relayer: a flat price publishes only on the heartbeat, a jump publishes at once", async () => {
+  const roundMs = 30_000;
+  const start = Math.ceil(Date.now() / roundMs) * roundMs;
+  mock.timers.enable({ apis: ["Date"], now: start });
+  try {
+    const store = new Store(tmpDb());
+    let price = 3_000_000n;
+    const feed: PriceFeed = { name: "test", fetchPrice: async () => price };
+    const ledger = { writable: false }; // nothing is sent; only the queue is observed
+    const relayer = new Relayer(
+      store,
+      {} as Chain,
+      { current: { contractId: "C1" } } as unknown as ArtifactRegistry,
+      { check: async () => ledger, snapshot: ledger } as unknown as UpgradeGuard,
+      Keypair.random(),
+      feed,
+      { ...OPTS, roundMs, maxJobAgeMs: 3_600_000 }
+    );
+    const queued = () => store.recentJobs(100).map((j) => (j.round * 1000 - start) / 1000).reverse();
+    const at = async (secs: number) => {
+      mock.timers.setTime(start + secs * 1000);
+      await relayer["scheduleRound"]();
+    };
+
+    for (let t = 0; t <= 240; t += 30) await at(t); // flat for 4 minutes
+    assert.deepEqual(queued(), [0, 240]); // first round, then only the heartbeat
+
+    price = 3_030_000n; // +1%, over the 0.5% publish deviation
+    await at(270);
+    price = 3_031_000n; // +0.03%: below it
+    await at(300);
+    assert.deepEqual(queued(), [0, 240, 270]);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("relayer: a heartbeat longer than the contract resolution is refused at startup", () => {
+  const make = (heartbeatMs: number) =>
+    new Relayer(new Store(tmpDb()), {} as Chain, {} as ArtifactRegistry, {} as UpgradeGuard, Keypair.random(), {} as PriceFeed, {
+      ...OPTS,
+      roundMs: 30_000,
+      heartbeatMs,
+    });
+  assert.doesNotThrow(() => make(RESOLUTION_SECS * 1000 - 30_000));
+  assert.throws(() => make(RESOLUTION_SECS * 1000), /contract resolution/);
 });

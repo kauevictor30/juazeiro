@@ -106,6 +106,17 @@ export class Store {
     return row ? BigInt(row.price) : undefined;
   }
 
+  /** Newest round sent or on its way (not failed or expired): the reference for deviation and heartbeat. */
+  lastPublished(): { round: number; price: bigint } | undefined {
+    const row = this.db
+      .prepare(
+        `SELECT round, price FROM jobs WHERE status IN ('queued','signed','sent','confirmed','already-applied')
+         ORDER BY round DESC LIMIT 1`
+      )
+      .get() as { round: number; price: string } | undefined;
+    return row ? { round: Number(row.round), price: BigInt(row.price) } : undefined;
+  }
+
   recentJobs(limit: number): Job[] {
     return this.db.prepare(`SELECT * FROM jobs ORDER BY round DESC LIMIT ?`).all(limit) as unknown as Job[];
   }

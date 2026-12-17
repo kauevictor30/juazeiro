@@ -111,6 +111,13 @@ The oracle implements the read side of [SEP-40](https://github.com/stellar/stell
 (`HISTORY_LEN`), so `price` and `prices` reach back 5h20m when rounds land once per `resolution`, less when they land
 more often. Any other asset gets `None`. `latest()` and `last_round()` stay for the relayer and the indexer.
 
+**`resolution` and the relayer.** The relayer reads the price every `JUAZEIRO_ROUND_MS` (30 s) but publishes only
+when it moved more than `JUAZEIRO_PUBLISH_DEVIATION_PCT` (0.5%) since the last published round, or when
+`JUAZEIRO_HEARTBEAT_MS` (240 s) passed. `resolution` is the promise built on that: while the service is healthy a new
+round lands at least every `heartbeat + round` = 270 s, inside the 300 s resolution, so `price(asset, t)` has an answer
+for every recent `t`. The relayer refuses to start when `heartbeat + round` exceeds the resolution. When it cannot
+publish (feed down, writes paused), `price` returns `None` for the gap instead of a stale value.
+
 An instance upgraded in place from a version without history starts its history from its last round, and reports the
 default `decimals` and `resolution`.
 

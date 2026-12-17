@@ -41,6 +41,8 @@ async function main() {
     const relayer = new Relayer(store, chain, registry, guard, signer, feed, {
       roundMs: config.roundMs,
       maxDeviationPct: config.maxDeviationPct,
+      publishDeviationPct: config.publishDeviationPct,
+      heartbeatMs: config.heartbeatMs,
       maxJobAgeMs: config.maxJobAgeMs,
       faultCrashAfterSign: config.faultCrashAfterSign,
     });

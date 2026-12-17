@@ -311,7 +311,9 @@ siguiendo `_links.next` y cuenta los `successful == false`.
 | `JUAZEIRO_MAX_DEVIATION_PCT` | `10` | un movimiento mayor necesita una lectura que lo confirme antes de firmarse |
 | `JUAZEIRO_MAX_JOB_AGE_MS` | `120000` | una ronda encolada más vieja que esto expira en vez de entrar tarde (límite del contrato: 300 s) |
 | `JUAZEIRO_API_TOKEN` | — | habilita `POST /v1/rounds` detrás de `Authorization: Bearer <token>`; sin definir = ruta apagada |
-| `JUAZEIRO_ROUND_MS` | `30000` | el plan gratuito de CoinGecko limita rondas más rápidas |
+| `JUAZEIRO_ROUND_MS` | `30000` | cada cuánto se lee el precio; el plan gratuito de CoinGecko limita rondas más rápidas |
+| `JUAZEIRO_PUBLISH_DEVIATION_PCT` | `0.5` | publica enseguida cuando el precio se movió más que esto desde la última ronda publicada |
+| `JUAZEIRO_HEARTBEAT_MS` | `240000` | publica un precio sin cambios al menos con esta frecuencia; sumado a `JUAZEIRO_ROUND_MS` debe caber en el `resolution` del contrato (300 s), o el servicio no arranca |
 | `JUAZEIRO_RPC_URL` | — | override, p. ej. el proxy inestable |
 | `JUAZEIRO_DB` | `./data/juazeiro.db` | archivo SQLite de jobs y eventos indexados |
 | `JUAZEIRO_GUARD_INTERVAL_MS` | `3000` | cada cuánto el Upgrade Guard compara ledger y artefactos |

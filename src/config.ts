@@ -27,6 +27,10 @@ export const config = {
   maxPriceAgeMs: num("JUAZEIRO_MAX_PRICE_AGE_MS", 300_000),
   /** A round moving more than this from the last accepted price needs a confirming reading. */
   maxDeviationPct: num("JUAZEIRO_MAX_DEVIATION_PCT", 10),
+  /** Publish when the price moved more than this (%) since the last published round. */
+  publishDeviationPct: num("JUAZEIRO_PUBLISH_DEVIATION_PCT", 0.5),
+  /** Publish at least this often even when the price is flat. Plus roundMs, it must stay within the contract resolution (300 s). */
+  heartbeatMs: num("JUAZEIRO_HEARTBEAT_MS", 240_000),
   /** Queued jobs older than this expire instead of landing late. Must stay under the contract's MAX_AGE_SECS (300s). */
   maxJobAgeMs: num("JUAZEIRO_MAX_JOB_AGE_MS", 120_000),
   /** Bearer token for POST /v1/rounds. Unset = the route is off (fail closed). */

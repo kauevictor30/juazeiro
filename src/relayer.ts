@@ -12,11 +12,17 @@ const log = logger("relayer");
 const MAX_ATTEMPTS = 10;
 /** Mirrors MAX_FUTURE_SECS in the contract: rounds further ahead of the clock are refused there. */
 export const MAX_FUTURE_SECS = 30;
+/** Mirrors RESOLUTION_SECS in the contract: SEP-40 consumers may treat an older price as missing. */
+export const RESOLUTION_SECS = 300;
 const PAUSED = "contract paused by the admin";
 
 export interface RelayerOptions {
   roundMs: number;
   maxDeviationPct: number;
+  /** Publish when the price moved more than this since the last published round. */
+  publishDeviationPct: number;
+  /** Publish when this much time passed since the last published round, even if the price is flat. */
+  heartbeatMs: number;
   /** A queued job older than this expires instead of landing late. Keep it under the contract's MAX_AGE_SECS. */
   maxJobAgeMs: number;
   faultCrashAfterSign: boolean;
@@ -50,6 +56,12 @@ export class Relayer {
     private readonly feed: PriceFeed,
     private readonly opts: RelayerOptions
   ) {
+    // A round scheduled on the last slot before the heartbeat must still land inside the resolution.
+    if (opts.heartbeatMs + opts.roundMs > RESOLUTION_SECS * 1000) {
+      throw new Error(
+        `JUAZEIRO_HEARTBEAT_MS (${opts.heartbeatMs}) + JUAZEIRO_ROUND_MS (${opts.roundMs}) must not exceed the contract resolution (${RESOLUTION_SECS}s)`
+      );
+    }
     this.sanity = new PriceSanity(opts.maxDeviationPct, store.lastAppliedPrice());
   }
 
@@ -120,6 +132,8 @@ export class Relayer {
         attempts: 3,
         onRetry: (err, n, ms) => log.warn(`price feed retry ${n} in ${ms}ms`, { error: errMsg(err) }),
       });
+      const last = this.store.lastPublished();
+      if (last && !this.dueToPublish(last, round, price)) return;
       const proposal = this.propose(key, round, price);
       if (!proposal.ok) {
         log.warn(`skipping round ${round}: price ${price} held back`, { source: this.feed.name, reason: proposal.reason });
@@ -128,6 +142,13 @@ export class Relayer {
       // Never publish a made-up price: skipping a round is the safe failure.
       log.error(`skipping round ${round}: price feed unavailable`, { source: this.feed.name, error: errMsg(err) });
     }
+  }
+
+  /** A flat price waits for the heartbeat; a move beyond the publish deviation goes out at once. */
+  private dueToPublish(last: { round: number; price: bigint }, round: number, price: bigint): boolean {
+    if ((round - last.round) * 1000 >= this.opts.heartbeatMs) return true;
+    const diff = price > last.price ? price - last.price : last.price - price;
+    return Number(diff) * 100 > Number(last.price) * this.opts.publishDeviationPct;
   }
 
   /**
