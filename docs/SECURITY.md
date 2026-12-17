@@ -56,3 +56,5 @@ stellar contract invoke --id $ID --source deployer --network testnet -- pause
 - `POST /v1/rounds` is off unless `JUAZEIRO_API_TOKEN` is set, and then needs `Authorization: Bearer <token>`.
   It runs the scheduler's checks (round window, deviation) but has no rate limit: keep it on a private network.
 - The admin is a single key on testnet. Mainnet needs a multisig admin account (e.g. 2 of 3), separate from the relayer.
+- Price data licences are not confirmed yet: publishing on-chain is redistribution, and CoinGecko's free plan does not
+  allow it. Status, quotas and open questions per source are in [DATA_SOURCES.md](DATA_SOURCES.md).
