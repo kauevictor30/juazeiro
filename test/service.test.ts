@@ -17,7 +17,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { startApi } from "../src/api.ts";
 import type { ArtifactRegistry } from "../src/artifacts.ts";
-import { ChainError, decodePriceData, envelopeWasmHash, priceEventFilters, type Chain } from "../src/chain.ts";
+import { asLedgerRangeError, ChainError, decodePriceData, envelopeWasmHash, priceEventFilters, type Chain } from "../src/chain.ts";
 import { UpgradeGuard } from "../src/guard.ts";
 import { median, PriceSanity, type PriceFeed } from "../src/price-feed.ts";
 import { RESOLUTION_SECS, Relayer } from "../src/relayer.ts";
@@ -552,4 +552,20 @@ test("property: a price outside the deviation band is held until a reading confi
       assert.equal(sanity.check(confirm).ok, true, `confirm ${confirm} after ${price}`);
     }
   }
+});
+
+test("chain: an RPC 'ledger range' error is recognised, with the oldest ledger, and not retried", async () => {
+  // Shape the SDK rejects with: the JSON-RPC error object, as seen on testnet.
+  const err = asLedgerRangeError({ code: -32600, message: "startLedger must be within the ledger range: 6178431 - 6299390" });
+  assert.equal(err?.oldestLedger, 6_178_431);
+  assert.equal(asLedgerRangeError(new Error("503 Service Unavailable")), undefined);
+
+  let calls = 0;
+  await assert.rejects(
+    withRetry(async () => {
+      calls++;
+      throw err;
+    }, { baseMs: 1 })
+  );
+  assert.equal(calls, 1);
 });
