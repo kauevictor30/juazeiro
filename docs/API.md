@@ -106,6 +106,14 @@ Every contract instance that has backed this logical contract, current first, bu
 
 (IDs are shortened here; the API returns full strkeys plus `deployedAt` and `supersededAt`.)
 
+`gaps` lists ledger ranges the indexer never read: the RPC keeps a limited window (about 7 days on testnet), and when
+the stored cursor falls out of it the indexer restarts from the oldest ledger the RPC still has. Events in those ranges
+are missing from `/v1/prices`.
+
+```json
+"gaps": [{ "fromLedger": 6170000, "toLedger": 6178430, "detectedAt": "2026-12-17T14:02:11.000Z" }]
+```
+
 ## `GET /v1/jobs`
 
 Recent relayer jobs, newest round first (`limit`, default 20). Signed envelopes are not exposed.
