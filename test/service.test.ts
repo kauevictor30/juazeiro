@@ -17,7 +17,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { startApi } from "../src/api.ts";
 import type { ArtifactRegistry } from "../src/artifacts.ts";
-import { asLedgerRangeError, ChainError, LedgerRangeError, decodePriceData, envelopeWasmHash, priceEventFilters, type Chain } from "../src/chain.ts";
+import { asLedgerRangeError, ChainError, LedgerRangeError, decodeCorrection, decodePriceData, envelopeWasmHash, priceEventFilters, type Chain } from "../src/chain.ts";
 import { UpgradeGuard } from "../src/guard.ts";
 import { cursorLedger, Indexer } from "../src/indexer.ts";
 import { median, PriceSanity, type PriceFeed } from "../src/price-feed.ts";
@@ -556,6 +556,34 @@ test("property: a price outside the deviation band is held until a reading confi
   }
 });
 
+test("store: an admin correction rewrites the indexed price and keeps the original", () => {
+  const store = new Store(tmpDb());
+  const event = {
+    id: "1-0",
+    contractId: "C1",
+    ledger: 1,
+    ledgerClosedAt: "2026-12-17T00:00:00Z",
+    txHash: "h",
+    round: 1_797_500_000,
+    price: 9_990_000n,
+    payloadVersion: 3 as const,
+  };
+  store.saveEvents([event]);
+  // #[contractevent] PriceCorrected: data is a map with sorted symbol keys.
+  const data = xdr.ScVal.scvMap([
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("new_price"), val: nativeToScVal(1_200_000n, { type: "i128" }) }),
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("old_price"), val: nativeToScVal(9_990_000n, { type: "i128" }) }),
+  ]);
+  const correction = { id: "2-0", contractId: "C1", ledger: 2, round: event.round, ...decodeCorrection(data) };
+  assert.deepEqual([correction.oldPrice, correction.newPrice], [9_990_000n, 1_200_000n]);
+
+  assert.equal(store.applyCorrections([correction]), 1);
+  assert.equal(store.applyCorrections([correction]), 0); // re-indexing the same page changes nothing
+  const [row] = store.prices(1) as { price: string; corrected_from: string | null }[];
+  assert.equal(row?.price, "1200000");
+  assert.equal(row?.corrected_from, "9990000");
+});
+
 test("chain: an RPC 'ledger range' error is recognised, with the oldest ledger, and not retried", async () => {
   // Shape the SDK rejects with: the JSON-RPC error object, as seen on testnet.
   const err = asLedgerRangeError({ code: -32600, message: "startLedger must be within the ledger range: 6178431 - 6299390" });
@@ -584,7 +612,7 @@ test("indexer: an expired cursor restarts from the oldest ledger the RPC keeps a
       asked.push(from);
       if ("cursor" in from) throw new LedgerRangeError("startLedger must be within the ledger range: 6178431 - 6299390", 6_178_431);
       const event = { id: "e-1", contractId: "C1", ledger: 6_178_431, ledgerClosedAt: new Date().toISOString(), txHash: "h", round: 1, price: 1n, payloadVersion: 3 as const };
-      return { events: [event], cursor: "fresh-cursor", latestLedger: 6_299_390 };
+      return { events: [event], corrections: [], fetched: 1, cursor: "fresh-cursor", latestLedger: 6_299_390 };
     },
   } as unknown as Chain;
   const registry = { lineageContractIds: () => ["C1"] } as unknown as ArtifactRegistry;

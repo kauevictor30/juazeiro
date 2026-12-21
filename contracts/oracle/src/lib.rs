@@ -83,6 +83,8 @@ pub enum OracleError {
     Paused = 5,
     /// `accept_admin` was called with no transfer proposed.
     NoPendingAdmin = 6,
+    /// `correct_last_price` named a round that is not the latest one (or there is none yet).
+    NotLastRound = 7,
 }
 
 /// Payload v1: topics `("price", round)`, data `price`.
@@ -102,6 +104,15 @@ pub struct PricePublished {
     pub round: u64,
     pub price: i128,
     pub ledger_timestamp: u64,
+}
+
+/// Topics `("price_corrected", round)`: the admin replaced the price of the latest round.
+#[contractevent]
+pub struct PriceCorrected {
+    #[topic]
+    pub round: u64,
+    pub old_price: i128,
+    pub new_price: i128,
 }
 
 #[contractevent]
@@ -348,6 +359,48 @@ impl OracleContract {
         env.storage().instance().remove(&DataKey::PendingAdmin);
         extend_ttl(&env);
         AdminChanged { old, new: pending }.publish(&env);
+        Ok(())
+    }
+
+    /// Replaces the price of the latest round when the relayer published a wrong one. Only the admin, only
+    /// the latest round, and only while it is at most `MAX_AGE_SECS` old: past that window consumers have
+    /// already acted on it, and a newer round is the fix. Allowed while paused (pause, correct, resume).
+    pub fn correct_last_price(env: Env, round: u64, price: i128) -> Result<(), OracleError> {
+        Self::admin(env.clone()).require_auth();
+
+        if price <= 0 {
+            return Err(OracleError::InvalidPrice);
+        }
+        let last = Self::last_round(env.clone());
+        if last == 0 || round != last {
+            return Err(OracleError::NotLastRound);
+        }
+        if round < env.ledger().timestamp().saturating_sub(MAX_AGE_SECS) {
+            return Err(OracleError::ObservationTooOld);
+        }
+
+        let old_price = Self::latest(env.clone());
+        let mut history = history(&env);
+        if let Some(i) = history.len().checked_sub(1) {
+            history.set(
+                i,
+                PriceData {
+                    price,
+                    timestamp: round,
+                },
+            );
+        }
+        let storage = env.storage().instance();
+        storage.set(&DataKey::LastPrice, &price);
+        storage.set(&DataKey::History, &history);
+        extend_ttl(&env);
+
+        PriceCorrected {
+            round,
+            old_price,
+            new_price: price,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -769,6 +822,70 @@ mod test {
         env.ledger().with_mut(|l| l.timestamp = NOW + 30);
         client.submit(&(NOW + 30), &1_300);
         assert_eq!(client.latest(), 1_300);
+    }
+
+    #[test]
+    fn admin_corrects_the_latest_round() {
+        let s = setup();
+        submit_at(&s, NOW, 100);
+        submit_at(&s, NOW + 30, 999); // the wrong one
+        s.client.correct_last_price(&(NOW + 30), &110);
+
+        let p = |price, timestamp| PriceData { price, timestamp };
+        assert_eq!(s.client.latest(), 110);
+        assert_eq!(s.client.last_round(), NOW + 30);
+        assert_eq!(s.client.lastprice(&xlm_asset()), Some(p(110, NOW + 30)));
+        assert_eq!(
+            s.client.prices(&xlm_asset(), &5),
+            Some(Vec::from_array(&s.env, [p(110, NOW + 30), p(100, NOW)]))
+        );
+        assert_eq!(s.client.price(&xlm_asset(), &(NOW + 30)), Some(p(110, NOW + 30)));
+
+        // The relayer keeps going after the correction: rounds still only move forward.
+        submit_at(&s, NOW + 60, 120);
+        assert_eq!(s.client.latest(), 120);
+    }
+
+    #[test]
+    fn correction_refuses_anything_but_a_recent_latest_round() {
+        let s = setup();
+        assert_eq!(
+            s.client.try_correct_last_price(&NOW, &1),
+            Err(Ok(OracleError::NotLastRound)) // nothing published yet
+        );
+        submit_at(&s, NOW, 100);
+        submit_at(&s, NOW + 30, 200);
+        assert_eq!(
+            s.client.try_correct_last_price(&NOW, &150),
+            Err(Ok(OracleError::NotLastRound)) // an older round
+        );
+        assert_eq!(
+            s.client.try_correct_last_price(&(NOW + 30), &0),
+            Err(Ok(OracleError::InvalidPrice))
+        );
+        s.env
+            .ledger()
+            .with_mut(|l| l.timestamp = NOW + 30 + MAX_AGE_SECS + 1);
+        assert_eq!(
+            s.client.try_correct_last_price(&(NOW + 30), &150),
+            Err(Ok(OracleError::ObservationTooOld)) // consumers already acted on it
+        );
+        assert_eq!(s.client.latest(), 200);
+    }
+
+    #[test]
+    fn only_the_admin_corrects_even_while_paused() {
+        let s = setup();
+        submit_at(&s, NOW, 999);
+        s.client.pause();
+
+        signed_by(&s, &s.relayer, "correct_last_price", (NOW, 100i128).into_val(&s.env));
+        assert!(s.client.try_correct_last_price(&NOW, &100).is_err());
+        assert_eq!(s.client.latest(), 999);
+
+        signed_by(&s, &s.admin, "correct_last_price", (NOW, 100i128).into_val(&s.env));
+        s.client.correct_last_price(&NOW, &100); // pause, correct, resume
+        assert_eq!(s.client.latest(), 100);
     }
 
     /// The rules `submit` must follow, written independently of the contract code.

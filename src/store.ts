@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { PriceEvent } from "./chain.ts";
+import type { PriceCorrection, PriceEvent } from "./chain.ts";
 
 /**
  * Job lifecycle (write-ahead):
@@ -72,6 +72,11 @@ export class Store {
         PRIMARY KEY (from_ledger, to_ledger)
       );
     `);
+    // Added with correct_last_price: the price the relayer first published, when the admin corrected it.
+    const columns = this.db.prepare(`PRAGMA table_info(events)`).all() as { name: string }[];
+    if (!columns.some((c) => c.name === "corrected_from")) {
+      this.db.exec(`ALTER TABLE events ADD COLUMN corrected_from TEXT`);
+    }
   }
 
   /**
@@ -156,6 +161,23 @@ export class Store {
       inserted += Number(r.changes);
     }
     return inserted;
+  }
+
+  /**
+   * Rewrites the price of each corrected round and keeps the first published one in `corrected_from`. A round's
+   * price event always comes before its correction (an earlier ledger), so it is already stored. Re-applying the
+   * same correction is a no-op.
+   */
+  applyCorrections(corrections: PriceCorrection[]): number {
+    const stmt = this.db.prepare(
+      `UPDATE events SET corrected_from = COALESCE(corrected_from, price), price = ?
+       WHERE contract_id = ? AND round = ? AND price <> ?`
+    );
+    let applied = 0;
+    for (const c of corrections) {
+      applied += Number(stmt.run(c.newPrice.toString(), c.contractId, c.round, c.newPrice.toString()).changes);
+    }
+    return applied;
   }
 
   prices(limit: number, contractId?: string): unknown[] {
