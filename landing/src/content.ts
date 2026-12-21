@@ -73,3 +73,27 @@ export const STEPS = [
   { title: "Upgrade while it runs", text: "The guard pauses writes and resumes when the new WASM lands:", code: "npm run upgrade" },
   { title: "Read the price from a contract", text: "Call it on the oracle, like any SEP-40 feed:", code: "lastprice(asset)" },
 ];
+
+export const COMPARISON = [
+  { moment: "Contract upgraded in place", without: "Signs against WASM that no longer exists; transactions fail", with: "Guard sees the new hash, pauses writes, resumes when artifacts match" },
+  { moment: "Contract redeployed (new ID)", without: "Price history splits in two; consumers lose the old series", with: "Indexer follows the whole lineage, one continuous series" },
+  { moment: "Crash after signing", without: "Retry builds a second transaction: duplicate round", with: "Same stored envelope is resent; the network dedupes it" },
+  { moment: "RPC flaky or down", without: "Blind retries, or writes against an unknown contract state", with: "Backoff + jitter on retryable errors only; fail-closed guard" },
+  { moment: "One price source goes wrong", without: "A bad tick lands on-chain", with: "Median of 3 sources; spikes held until the next reading confirms" },
+];
+
+export const FLOW = [
+  { name: "Price feed", detail: "CoinGecko · Kraken · Coinbase → median" },
+  { name: "Relayer", detail: "write-ahead job, signed envelope stored" },
+  { name: "Upgrade Guard", detail: "on-chain WASM hash = artifact?" },
+  { name: "Soroban oracle", detail: "submit · SEP-40 lastprice" },
+  { name: "Indexer + API", detail: "events → SQLite → /v1 → dashboard" },
+];
+
+export const TIMELINE = [
+  { t: "t+0s", state: "ok", title: "Writing", text: "Rounds every 30 s. Guard: ledger matches artifacts." },
+  { t: "t+1s", state: "warn", title: "ctg upgrade lands", text: "On-chain WASM hash changes before the artifacts file does." },
+  { t: "t+1s", state: "warn", title: "Writes paused", text: "Reads keep serving. Queued rounds wait, nothing is signed." },
+  { t: "t+2s", state: "warn", title: "Artifacts hot-swap", text: "caatinga.artifacts.json reloads, validated; last-good wins." },
+  { t: "t+2s", state: "ok", title: "Writes resume", text: "Backlog drains in order. No restart, no lost round." },
+];
