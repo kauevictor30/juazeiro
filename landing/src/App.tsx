@@ -28,7 +28,7 @@ function Section({ id, title, sub, children }: { id: string; title: string; sub:
 function Nav() {
   return (
     <nav>
-      <img src="brand/juazeiro-horizontal-dark.svg" alt="Juazeiro" />
+      <img src="brand/juazeiro-mark.svg" alt="Juazeiro" className="nav-mark" />
       <div className="links">
         <a href="#how">How it works</a>
         <a href="#demo">Demo</a>
@@ -41,33 +41,44 @@ function Nav() {
   );
 }
 
+const GUARD_LOG = [
+  { t: "16:00:21", level: "warn", text: "[guard] WRITES PAUSED: on-chain WASM differs from artifacts" },
+  { t: "16:00:22", level: "warn", text: "[artifacts] artifact changed, hot-swapping without restart" },
+  { t: "16:00:22", level: "info", text: "[guard] WRITES ENABLED: ledger matches artifacts" },
+];
+
 function Hero() {
   return (
     <header className="hero">
-      <div>
-        <span className="pill">
-          <span className="dot" />
-          Live on Stellar mainnet · v1.0.0
-        </span>
-        <h1>
-          The oracle that <em>stays green</em> while its contract is upgraded.
-        </h1>
-        <p className="lead">
-          Juazeiro is an XLM/USD oracle relayer and event indexer for Soroban. It keeps publishing prices through{" "}
-          <code>upgrade</code> and redeploys, never sends a round twice, and serves a SEP-40 feed other contracts can read.
-        </p>
-        <div className="cta">
-          <a className="btn primary" href="app/">Open the dashboard</a>
-          <a className="btn" href={VIDEO}>▶ Watch the demo</a>
-          <a className="btn" href={REPO}>View on GitHub</a>
-          <a className="btn" href={RELEASE}>Release v1.0.0</a>
-        </div>
-        <p className="quote">
-          The juazeiro is the caatinga tree that stays green through the drought.
-          <br />
-          This service stays writable through contract upgrades.
-        </p>
+      <span className="pill">
+        <span className="dot" />
+        Live on Stellar mainnet · v1.0.0
+      </span>
+      <h1 className="hero-logo">
+        <img src="brand/juazeiro-horizontal-dark.svg" alt="Juazeiro: Oracle for Stellar" />
+      </h1>
+      <p className="tagline">
+        Keeps writing while its Soroban contract is <em>upgraded</em>.
+      </p>
+      <div className="terminal" aria-label="Upgrade Guard log during an in-place upgrade">
+        {GUARD_LOG.map((l, i) => (
+          <div key={i} className={`log log-${l.level}`}>
+            <span className="log-t">{l.t}</span> {l.level} {l.text}
+          </div>
+        ))}
       </div>
+      <p className="lead">
+        An XLM/USD oracle relayer and event indexer for Soroban. It publishes through <code>upgrade</code> and
+        redeploys, never sends a round twice, and serves a SEP-40 feed other contracts can read.
+      </p>
+      <div className="cta">
+        <a className="btn primary" href="app/">Open the dashboard</a>
+        <a className="btn" href={VIDEO}>▶ Watch the demo</a>
+        <a className="btn" href={REPO}>View on GitHub</a>
+      </div>
+      <p className="quote">
+        The juazeiro is the caatinga tree that stays green through the drought. <a href={RELEASE}>Release v1.0.0</a>
+      </p>
       <div className="shot">
         <img src="demo/dashboard.png" alt="Juazeiro dashboard: Upgrade Guard, latest XLM/USD price and price history" />
       </div>
