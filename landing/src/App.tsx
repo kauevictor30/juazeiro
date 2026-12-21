@@ -18,7 +18,9 @@ import {
   short,
 } from "./content";
 
-const DASHBOARD = "app/";
+// The built site serves the dashboard at /app/ (npm run build:site). The landing dev server has no /app/ and would
+// answer it with this page, so in dev the link goes to the local service, which serves the dashboard at its root.
+const DASHBOARD = import.meta.env.DEV ? "http://localhost:8790/" : "/app/";
 
 function Section({ id, kicker, title, children }: { id: string; kicker: string; title: ReactNode; children: ReactNode }) {
   return (
