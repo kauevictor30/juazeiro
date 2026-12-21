@@ -10,6 +10,34 @@ import type { Store } from "./store.ts";
 
 const log = logger("api");
 
+/**
+ * Sent on every response. The CSP keeps scripts first-party and blocks framing (a wallet dApp inside someone else's
+ * iframe is the clickjacking setup). Wallets need: https/wss for the RPC and WalletConnect, https frames and popups
+ * (Albedo, xBull web), wallet icons from their own hosts, and inline styles from the wallet picker.
+ */
+const SECURITY_HEADERS: Record<string, string> = {
+  "content-security-policy": [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: https:",
+    "connect-src 'self' https: wss:",
+    "frame-src https:",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
+  ].join("; "),
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  // Albedo and xBull sign in a popup that posts back to its opener.
+  "cross-origin-opener-policy": "same-origin-allow-popups",
+};
+
 interface Deps {
   store: Store;
   registry: ArtifactRegistry;
@@ -40,6 +68,7 @@ const MIME: Record<string, string> = {
 
 export function startApi(port: number, deps: Deps) {
   const server = createServer((req, res) => {
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
     handle(req, res, deps).catch((err) => {
       log.error("unhandled", { error: err instanceof Error ? err.message : String(err) });
       send(res, 500, { error: "internal_error" });

@@ -292,6 +292,10 @@ test("api: serves the dashboard build without shadowing the API or escaping webD
     assert.equal(root.status, 200);
     assert.match(root.headers.get("content-type") ?? "", /text\/html/);
     assert.match(await root.text(), /dash/);
+    assert.match(root.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+    assert.equal(root.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(root.headers.get("x-frame-options"), "DENY");
+    assert.match((await fetch(`${base}/health`)).headers.get("strict-transport-security") ?? "", /max-age=/);
 
     assert.equal((await fetch(`${base}/some/client/route`)).status, 200); // falls back to index.html
     assert.equal((await fetch(`${base}/missing.js`)).status, 404);
