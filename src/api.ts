@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import path from "node:path";
 import type { ArtifactRegistry } from "./artifacts.ts";
@@ -131,7 +131,10 @@ async function handle(req: IncomingMessage, res: ServerResponse, d: Deps): Promi
   send(res, 404, { error: "not_found" });
 }
 
-/** Serves a file from the dashboard build; unknown paths get index.html (client-side routing). */
+/**
+ * Serves a file from the web build. A path without an extension gets its folder's index.html (the site has the
+ * landing page at / and the dashboard at /app/), falling back to the root index.html for client-side routing.
+ */
 async function serveStatic(res: ServerResponse, root: string, pathname: string): Promise<void> {
   let decoded: string;
   try {
@@ -142,7 +145,12 @@ async function serveStatic(res: ServerResponse, root: string, pathname: string):
   const file = path.resolve(root, "." + decoded);
   // path.resolve collapses "..", so anything that escapes root is refused instead of read.
   if (file !== root && !file.startsWith(root + path.sep)) return send(res, 404, { error: "not_found" });
-  const target = path.extname(file) ? file : path.join(root, "index.html");
+  const target = path.extname(file)
+    ? file
+    : await access(path.join(file, "index.html")).then(
+        () => path.join(file, "index.html"),
+        () => path.join(root, "index.html"),
+      );
   try {
     const body = await readFile(target);
     const immutable = target.includes(`${path.sep}assets${path.sep}`); // Vite fingerprints these
