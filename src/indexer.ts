@@ -1,6 +1,6 @@
 import type { ArtifactRegistry } from "./artifacts.ts";
 import { short } from "./artifacts.ts";
-import type { Chain } from "./chain.ts";
+import { LedgerRangeError, type Chain } from "./chain.ts";
 import { logger } from "./log.ts";
 import { withRetry } from "./retry.ts";
 import type { Store } from "./store.ts";
@@ -34,6 +34,29 @@ export class Indexer {
     clearInterval(this.timer);
   }
 
+  /**
+   * A cursor older than the RPC's retention window (about 7 days on testnet) is refused for good. Restart from the
+   * oldest ledger the RPC still has and record the ledgers in between as a gap, instead of retrying forever.
+   */
+  private async fetchPage(ids: string[], from: { cursor: string } | { startLedger: number }) {
+    try {
+      return await withRetry(() => this.chain.priceEvents(ids, from));
+    } catch (err) {
+      if (!(err instanceof LedgerRangeError)) throw err;
+      if ("cursor" in from) {
+        const lostFrom = cursorLedger(from.cursor);
+        this.store.recordGap(lostFrom, err.oldestLedger - 1);
+        log.warn(`cursor expired: ledgers ${lostFrom}-${err.oldestLedger - 1} are gone from the RPC, recorded as a gap`, {
+          restartAt: err.oldestLedger,
+        });
+      } else {
+        // A backfill wider than the RPC keeps: nothing was being followed yet, so nothing is lost.
+        log.info(`backfill starts at the oldest ledger the RPC keeps (${err.oldestLedger})`);
+      }
+      return await withRetry(() => this.chain.priceEvents(ids, { startLedger: err.oldestLedger }));
+    }
+  }
+
   private async tick(): Promise<void> {
     if (this.busy) return;
     this.busy = true;
@@ -55,7 +78,7 @@ export class Indexer {
         const from = cursor
           ? { cursor }
           : { startLedger: Math.max(1, (await withRetry(() => this.chain.latestLedger())) - this.backfillLedgers) };
-        const res = await withRetry(() => this.chain.priceEvents(ids, from));
+        const res = await this.fetchPage(ids, from);
         const inserted = this.store.saveEvents(res.events);
         this.store.set("indexer.cursor", res.cursor);
         this.store.set("indexer.latestLedger", String(res.latestLedger));
@@ -75,4 +98,9 @@ export class Indexer {
       this.busy = false;
     }
   }
+}
+
+/** getEvents cursors are TOIDs ("<toid>-<event index>"); the ledger is the TOID's top 32 bits. */
+export function cursorLedger(cursor: string): number {
+  return Number(BigInt(cursor.split("-")[0]!) >> 32n);
 }

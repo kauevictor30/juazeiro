@@ -31,6 +31,26 @@ export class ChainError extends Error {
   }
 }
 
+/**
+ * The RPC only keeps a window of ledgers (about 7 days on testnet). A cursor or start ledger older than that is
+ * refused with "startLedger must be within the ledger range: <oldest> - <latest>"; retrying cannot help.
+ */
+export class LedgerRangeError extends ChainError {
+  constructor(
+    message: string,
+    readonly oldestLedger: number
+  ) {
+    super(message, "permanent");
+  }
+}
+
+/** The SDK rejects with the JSON-RPC error object ({ code, message }), not always an Error. */
+export function asLedgerRangeError(err: unknown): LedgerRangeError | undefined {
+  const message = String((err as { message?: unknown } | undefined)?.message ?? err);
+  const match = /ledger range: (\d+) - \d+/.exec(message);
+  return match ? new LedgerRangeError(message, Number(match[1])) : undefined;
+}
+
 export function isRetryable(err: unknown): boolean {
   // Unknown errors from the SDK/fetch layer are transport failures: retry them.
   return !(err instanceof ChainError) || err.kind === "retryable";
@@ -219,9 +239,11 @@ export class Chain {
     from: { startLedger: number } | { cursor: string }
   ): Promise<{ events: PriceEvent[]; cursor: string; latestLedger: number }> {
     const filters = priceEventFilters(contractIds);
-    const res = await this.server.getEvents(
-      "cursor" in from ? { filters, cursor: from.cursor, limit: 200 } : { filters, startLedger: from.startLedger, limit: 200 }
-    );
+    const res = await this.server
+      .getEvents("cursor" in from ? { filters, cursor: from.cursor, limit: 200 } : { filters, startLedger: from.startLedger, limit: 200 })
+      .catch((err: unknown) => {
+        throw asLedgerRangeError(err) ?? err;
+      });
     const events = res.events.map(
       (e): PriceEvent => ({
         id: e.id,
