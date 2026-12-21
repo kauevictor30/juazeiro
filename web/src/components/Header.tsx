@@ -8,7 +8,7 @@ export function Header({ health }: { health: Health | undefined }) {
     <header className="app-header">
       <div className="brand">
         <h1>
-          <img src="/wordmark.svg" alt="Juazeiro — Oracle for Stellar" width={145} height={44} />
+          <img src={`${import.meta.env.BASE_URL}wordmark.svg`} alt="Juazeiro — Oracle for Stellar" width={145} height={44} />
         </h1>
         {health && <span className="badge badge-wood">{health.contract.network}</span>}
       </div>

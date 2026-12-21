@@ -12,6 +12,7 @@
     "start": "tsx src/main.ts",
     "typecheck": "tsc -p .",
     "test": "npm run build:test-wasm && cargo test --manifest-path contracts/oracle/Cargo.toml && cargo test --manifest-path contracts/oracle/Cargo.toml --features v2 && tsx --test test/*.test.ts",
+    "build:site": "npm --prefix landing run build -- --outDir ../site --emptyOutDir && npm --prefix web run build -- --base /app/ --outDir ../site/app --emptyOutDir",
     "flaky-rpc": "tsx scripts/flaky-rpc.ts",
     "build:test-wasm": "cargo build --manifest-path contracts/oracle/Cargo.toml --release --target wasm32v1-none --target-dir contracts/oracle/target/upgrade-test/v1 && cargo build --manifest-path contracts/oracle/Cargo.toml --release --target wasm32v1-none --features v2 --target-dir contracts/oracle/target/upgrade-test/v2"
   },
