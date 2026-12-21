@@ -6,15 +6,17 @@ every write the app makes is signed from the dashboard's **Wallet** card. Prices
 
 | | |
 | --- | --- |
-| Contract | `CONTRACT_ID` ([stellar.expert](https://stellar.expert/explorer/public/contract/CONTRACT_ID)) |
-| Admin and relayer | `ADMIN_ADDRESS` |
-| Deployed with | `JUAZEIRO_ADMIN=<wallet G…> npx ctg deploy oracle --network mainnet --source deployer` |
+| Contract | `CC2UF3HA56LN5NO72OSKXQTSCLUBV3CG2ZG6UWJXQQLPLLYOLSTLECRY` ([stellar.expert](https://stellar.expert/explorer/public/contract/CC2UF3HA56LN5NO72OSKXQTSCLUBV3CG2ZG6UWJXQQLPLLYOLSTLECRY)) |
+| Admin and relayer | `GAFZSD2VWCE4IG5QMTNHFNMAK4BNPLRQAL5LBRZ4ELENR5BXX7VBHYXJ` |
+| WASM upload | [c83d8223…a1b7](https://stellar.expert/explorer/public/tx/c83d82234caaec0d55d9311b1d830803194d884f965c93e1ebcb24888fb3a1b7) |
+| Deploy | [0247e9a8…2cb1](https://stellar.expert/explorer/public/tx/0247e9a8f8069c1aff5844857fc87648796357edc603fb52a4653609577c2cb1) |
+| Deployed with | `stellar contract deploy --wasm-hash a1a64544…a4e9 --source deployer -- --admin <wallet> --relayer <wallet>` |
 
 ## Running the dashboard against mainnet
 
 ```bash
 npm --prefix web ci && npm --prefix web run build
-JUAZEIRO_NETWORK=mainnet JUAZEIRO_READ_ONLY=1 JUAZEIRO_WEB_DIR=web/dist npm start   # http://localhost:8790
+JUAZEIRO_NETWORK=mainnet JUAZEIRO_DB=data/mainnet.db JUAZEIRO_READ_ONLY=1 JUAZEIRO_WEB_DIR=web/dist npm start   # http://localhost:8790
 ```
 
 `/health` tells the dashboard which network, RPC and contract ID to use. Connect the admin wallet in the
@@ -35,7 +37,7 @@ for the ledger. The contract enforces `require_auth()`, so a wallet without the 
 - **Where:** Wallet card → *XLM/USD price* field → **Publish price (submit)**.
 - **How it is called:** `submit` handler in [`web/src/components/WalletCard.tsx:116`](../web/src/components/WalletCard.tsx#L116)
   (button at line 181) → `submitPrice()` in [`web/src/contract.ts:91`](../web/src/contract.ts#L91), with `round` = now − 5 s.
-- **Mainnet tx:** TX_SUBMIT
+- **Mainnet tx:** [16558b2d…7bb1](https://stellar.expert/explorer/public/tx/16558b2d46ccefbf71550ccf56e7ea773b2fbec81a4562a5df377fd5a86b7bb1)
 
 ### 2. `pause()`: stop submissions
 
@@ -44,7 +46,7 @@ for the ledger. The contract enforces `require_auth()`, so a wallet without the 
 - **Where:** Wallet card → **Pause submissions**.
 - **How it is called:** `togglePause` in [`web/src/components/WalletCard.tsx:110`](../web/src/components/WalletCard.tsx#L110)
   (button at line 165) → `setPaused(…, true)` in [`web/src/contract.ts:87`](../web/src/contract.ts#L87).
-- **Mainnet tx:** TX_PAUSE
+- **Mainnet tx:** [56829e99…dec9](https://stellar.expert/explorer/public/tx/56829e9958617eba2a6ec8d73548e937f8d379b92af6f21993e42d2417fcdec9)
 
 ### 3. `correct_last_price(round, price)`: fix a wrong price
 
@@ -55,7 +57,7 @@ for the ledger. The contract enforces `require_auth()`, so a wallet without the 
 - **How it is called:** `correct` in [`web/src/components/WalletCard.tsx:119`](../web/src/components/WalletCard.tsx#L119)
   (button at line 186) reads `last_round()` with `lastRound()` ([`web/src/contract.ts:103`](../web/src/contract.ts#L103)),
   then calls `correctLastPrice()` in [`web/src/contract.ts:95`](../web/src/contract.ts#L95).
-- **Mainnet tx:** TX_CORRECT
+- **Mainnet tx:** [0a5f0512…5329](https://stellar.expert/explorer/public/tx/0a5f05124b47995e94452ee1b5863916d18ea100e9ce0935c56925d62d9b5329)
 
 ### 4. `unpause()`: resume submissions
 
@@ -64,7 +66,7 @@ for the ledger. The contract enforces `require_auth()`, so a wallet without the 
 - **Where:** Wallet card → **Resume submissions** (the same button, once the contract is paused).
 - **How it is called:** `togglePause` in [`web/src/components/WalletCard.tsx:110`](../web/src/components/WalletCard.tsx#L110)
   → `setPaused(…, false)` in [`web/src/contract.ts:87`](../web/src/contract.ts#L87).
-- **Mainnet tx:** TX_UNPAUSE
+- **Mainnet tx:** [365f5702…cb9a](https://stellar.expert/explorer/public/tx/365f57022e625d0e64ca64e2b08566fcdcf67997aca88862b043be3da154cb9a)
 
 ### 5. `set_relayer(new_relayer)`: rotate the relayer key
 
@@ -73,7 +75,7 @@ for the ledger. The contract enforces `require_auth()`, so a wallet without the 
 - **Where:** Wallet card → *Relayer address* field (empty = this wallet) → **Set relayer**.
 - **How it is called:** `rotateRelayer` in [`web/src/components/WalletCard.tsx:124`](../web/src/components/WalletCard.tsx#L124)
   (button at line 196) → `setRelayer()` in [`web/src/contract.ts:99`](../web/src/contract.ts#L99).
-- **Mainnet tx:** TX_RELAYER
+- **Mainnet tx:** [945dd8b4…11ba](https://stellar.expert/explorer/public/tx/945dd8b4338e4f82b592eeef081b9edb8b1482525b148f12e22cec3a167311ba)
 
 ## Reads used by the same screen
 
