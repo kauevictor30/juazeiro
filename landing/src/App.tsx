@@ -4,6 +4,8 @@ import {
   CONTRACT_ID,
   CONTRACT_URL,
   DEMOS,
+  DOCS,
+  docUrl,
   FLOW,
   MAINNET_CALLS,
   MAINNET_DOC,
@@ -45,6 +47,7 @@ function Nav() {
           <a href="#how">How it works</a>
           <a href="#demo">Demo</a>
           <a href="#mainnet">Mainnet</a>
+          <a href="docs/">Docs</a>
           <a href={REPO}>GitHub</a>
           <a className="btn btn-sm primary" href={DASHBOARD}>Dashboard</a>
         </div>
@@ -342,6 +345,22 @@ JUAZEIRO_READ_ONLY=1 JUAZEIRO_WEB_DIR=web/dist npm start   `}
   );
 }
 
+function Docs() {
+  return (
+    <Section id="docs" kicker="Documentation" title="Everything behind the demo, written down in the repository.">
+      <div className="grid">
+        {DOCS.map((d) => (
+          <a className="card doc-card" key={d.file} href={docUrl(d.slug)}>
+            <span className="tag">{d.file}</span>
+            <h3>{d.title} →</h3>
+            <p>{d.text}</p>
+          </a>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
 export function App() {
   return (
     <>
@@ -354,6 +373,7 @@ export function App() {
         <Demo />
         <Mainnet />
         <QuickStart />
+        <Docs />
         <aside className="closing">
           <img src="brand/juazeiro-mark.svg" alt="" />
           <p>
