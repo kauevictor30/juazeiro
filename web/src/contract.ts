@@ -1,7 +1,7 @@
 // Contract reads and admin transactions made from the browser. No wallet code here: signing is passed in, so this
 // module also runs in Node (tests, scripts). The backend signs rounds with its own key.
 
-import { Account, BASE_FEE, Contract, TransactionBuilder, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { Account, Address, BASE_FEE, Contract, TransactionBuilder, nativeToScVal, rpc, scValToNative, type xdr } from "@stellar/stellar-sdk";
 
 export interface Rpc {
   url: string;
@@ -52,20 +52,22 @@ export async function xlmBalance(network: Rpc, address: string): Promise<bigint 
 }
 
 /**
- * Builds `pause()` or `unpause()`, simulates it (fees + auth footprint), has the wallet sign it and waits for the
- * ledger. The contract checks `admin.require_auth()`, so any other signer fails on-chain no matter what this UI shows.
+ * Builds a contract call, simulates it (fees + auth footprint), has the wallet sign it and waits for the ledger.
+ * The contract checks `require_auth()` on the admin or relayer, so any other signer fails on-chain no matter what
+ * this UI shows.
  */
-export async function setPaused(
+export async function invoke(
   network: Rpc,
   contractId: string,
-  admin: string,
-  paused: boolean,
+  source: string,
+  method: string,
+  args: xdr.ScVal[],
   sign: (xdr: string) => Promise<string>,
 ): Promise<string> {
   const rpcServer = server(network);
-  const account = await rpcServer.getAccount(admin);
+  const account = await rpcServer.getAccount(source);
   const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: network.networkPassphrase })
-    .addOperation(new Contract(contractId).call(paused ? "pause" : "unpause"))
+    .addOperation(new Contract(contractId).call(method, ...args))
     .setTimeout(60)
     .build();
   const prepared = await rpcServer.prepareTransaction(tx);
@@ -77,4 +79,27 @@ export async function setPaused(
   const done = await rpcServer.pollTransaction(sent.hash, { attempts: 20 });
   if (done.status !== "SUCCESS") throw new Error(`transaction ${sent.hash} ended as ${done.status}`);
   return sent.hash;
+}
+
+export type Sign = (xdr: string) => Promise<string>;
+
+/** `pause()` / `unpause()`, admin only. */
+export const setPaused = (network: Rpc, contractId: string, admin: string, paused: boolean, sign: Sign) =>
+  invoke(network, contractId, admin, paused ? "pause" : "unpause", [], sign);
+
+/** `submit(round, price)`, relayer only: rounds must increase; price has the contract's 7 decimals. */
+export const submitPrice = (network: Rpc, contractId: string, relayer: string, round: bigint, price: bigint, sign: Sign) =>
+  invoke(network, contractId, relayer, "submit", [nativeToScVal(round, { type: "u64" }), nativeToScVal(price, { type: "i128" })], sign);
+
+/** `correct_last_price(round, price)`, admin only: rewrites the latest round, works even while paused. */
+export const correctLastPrice = (network: Rpc, contractId: string, admin: string, round: bigint, price: bigint, sign: Sign) =>
+  invoke(network, contractId, admin, "correct_last_price", [nativeToScVal(round, { type: "u64" }), nativeToScVal(price, { type: "i128" })], sign);
+
+/** `set_relayer(new_relayer)`, admin only. */
+export const setRelayer = (network: Rpc, contractId: string, admin: string, relayer: string, sign: Sign) =>
+  invoke(network, contractId, admin, "set_relayer", [new Address(relayer).toScVal()], sign);
+
+/** `last_round()`: the round the next submit must exceed and the one correct_last_price targets. */
+export async function lastRound(network: Rpc, contractId: string, source: string): Promise<bigint> {
+  return BigInt((await read(network, contractId, "last_round", source)) as bigint | number);
 }
