@@ -13,7 +13,8 @@ export default defineConfig({
       wasm: "./contracts/oracle/target/wasm32v1-none/release/oracle.wasm",
       // buildFeatures takes raw `stellar contract build` flags. Set ["--features", "v2"] and run `ctg upgrade oracle` to ship v2 in place.
       buildFeatures: ["--features", "v2"],
-      deployArgs: { admin: ADMIN, relayer: RELAYER }
+      // Mainnet: JUAZEIRO_ADMIN is the browser wallet that holds both roles, so every write can be made from the dashboard.
+      deployArgs: { admin: process.env.JUAZEIRO_ADMIN ?? ADMIN, relayer: process.env.JUAZEIRO_ADMIN ?? RELAYER }
     }
   },
   smoke: {
@@ -26,6 +27,10 @@ export default defineConfig({
     testnet: {
       rpcUrl: "https://soroban-testnet.stellar.org",
       networkPassphrase: "Test SDF Network ; September 2015"
+    },
+    mainnet: {
+      rpcUrl: "https://mainnet.sorobanrpc.com",
+      networkPassphrase: "Public Global Stellar Network ; September 2015"
     }
   }
 });

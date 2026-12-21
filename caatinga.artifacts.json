@@ -269,6 +269,23 @@
       "dependencyGraph": {
         "oracle": []
       }
+    },
+    "mainnet": {
+      "contracts": {
+        "oracle": {
+          "contractId": "CC2UF3HA56LN5NO72OSKXQTSCLUBV3CG2ZG6UWJXQQLPLLYOLSTLECRY",
+          "wasmHash": "a1a64544b0a1b42c8706fc6795474026d3bdc7c63b88029b3a3ceba2be3da4e9",
+          "deployedAt": "2026-12-21T01:55:00.000Z",
+          "sourcePath": "./contracts/oracle",
+          "wasmPath": "./contracts/oracle/target/wasm32v1-none/release/oracle.wasm",
+          "dependencies": [],
+          "resolvedDeployArgs": {
+            "admin": "GAFZSD2VWCE4IG5QMTNHFNMAK4BNPLRQAL5LBRZ4ELENR5BXX7VBHYXJ",
+            "relayer": "GAFZSD2VWCE4IG5QMTNHFNMAK4BNPLRQAL5LBRZ4ELENR5BXX7VBHYXJ"
+          },
+          "history": []
+        }
+      }
     }
   },
   "version": 2
