@@ -65,6 +65,12 @@ export class Store {
       );
       CREATE INDEX IF NOT EXISTS events_round ON events(round DESC);
       CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS index_gaps (
+        from_ledger INTEGER NOT NULL,
+        to_ledger   INTEGER NOT NULL,
+        detected_at TEXT NOT NULL,
+        PRIMARY KEY (from_ledger, to_ledger)
+      );
     `);
     // Added with correct_last_price: the price the relayer first published, when the admin corrected it.
     const columns = this.db.prepare(`PRAGMA table_info(events)`).all() as { name: string }[];
@@ -185,6 +191,22 @@ export class Store {
       .prepare(`SELECT contract_id, COUNT(*) AS n FROM events GROUP BY contract_id`)
       .all() as { contract_id: string; n: number }[];
     return Object.fromEntries(rows.map((r) => [r.contract_id, Number(r.n)]));
+  }
+
+  /** Ledgers [from, to] the indexer could not read because the RPC had already dropped them. Idempotent. */
+  recordGap(fromLedger: number, toLedger: number): void {
+    this.db
+      .prepare(`INSERT INTO index_gaps (from_ledger, to_ledger, detected_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`)
+      .run(fromLedger, toLedger, new Date().toISOString());
+  }
+
+  gaps(): { fromLedger: number; toLedger: number; detectedAt: string }[] {
+    const rows = this.db.prepare(`SELECT * FROM index_gaps ORDER BY from_ledger`).all() as {
+      from_ledger: number;
+      to_ledger: number;
+      detected_at: string;
+    }[];
+    return rows.map((r) => ({ fromLedger: Number(r.from_ledger), toLedger: Number(r.to_ledger), detectedAt: r.detected_at }));
   }
 
   get(k: string): string | undefined {
