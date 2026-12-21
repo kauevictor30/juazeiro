@@ -97,3 +97,17 @@ export const TIMELINE = [
   { t: "t+2s", state: "warn", title: "Artifacts hot-swap", text: "caatinga.artifacts.json reloads, validated; last-good wins." },
   { t: "t+2s", state: "ok", title: "Writes resume", text: "Backlog drains in order. No restart, no lost round." },
 ];
+
+/** Rendered in-site at docs/?doc=<slug> (docs.html, built from the same Markdown files as the repository). */
+export const DOCS = [
+  { slug: "readme", file: "README.md", title: "Overview", text: "What Juazeiro is, the components, quick start, the upgrade and failure demos, and every deployed contract." },
+  { slug: "architecture", file: "docs/ARCHITECTURE.md", title: "Architecture", text: "One process, four loops, one SQLite file: how the guard, relayer, indexer and API share state." },
+  { slug: "api", file: "docs/API.md", title: "HTTP API", text: "/health, /v1/prices, /v1/lineage, /v1/jobs and POST /v1/rounds with Idempotency-Key, with examples." },
+  { slug: "mainnet", file: "docs/MAINNET.md", title: "Mainnet", text: "The mainnet contract and the five calls the dashboard makes, each with its screen, file and line." },
+  { slug: "security", file: "docs/SECURITY.md", title: "Key management", text: "Admin and relayer keys, where each lives, and why neither ever reaches the repository or the logs." },
+  { slug: "data-sources", file: "docs/DATA_SOURCES.md", title: "Price sources", text: "CoinGecko, Kraken and Coinbase: quotas, licences, and how the median and the spike filter work." },
+  { slug: "friction-log", file: "docs/FRICTION_LOG.md", title: "Caatinga friction log", text: "What blocked while building on Caatinga, how long it cost, and the fix, kept live during the build." },
+  { slug: "demo", file: "docs/DEMO.md", title: "Demo script", text: "The demo, step by step: deploy through Caatinga, upgrade and redeploy while running, failure handling." },
+];
+
+export const docUrl = (slug: string) => `docs/?doc=${slug}`;
