@@ -298,6 +298,10 @@ test("api: serves the dashboard build without shadowing the API or escaping webD
     assert.match((await fetch(`${base}/health`)).headers.get("strict-transport-security") ?? "", /max-age=/);
 
     assert.equal((await fetch(`${base}/some/client/route`)).status, 200); // falls back to index.html
+    const head = await fetch(`${base}/`, { method: "HEAD" }); // scanners and link checkers probe with HEAD
+    assert.equal(head.status, 200);
+    assert.equal(await head.text(), "");
+    assert.equal((await fetch(`${base}/health`, { method: "HEAD" })).status, 200);
     assert.equal((await fetch(`${base}/missing.js`)).status, 404);
     assert.equal((await fetch(`${base}/v1/unknown`)).status, 404); // API 404s stay JSON
     assert.equal((await (await fetch(`${base}/health`)).json()).status, "ok");
