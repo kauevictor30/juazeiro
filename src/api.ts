@@ -81,8 +81,10 @@ export function startApi(port: number, deps: Deps) {
 async function handle(req: IncomingMessage, res: ServerResponse, d: Deps): Promise<void> {
   const url = new URL(req.url ?? "/", "http://localhost");
   const limit = clamp(Number(url.searchParams.get("limit") ?? 20), 1, 200);
+  // HEAD is answered like GET; Node drops the body for HEAD responses on its own.
+  const method = req.method === "HEAD" ? "GET" : req.method;
 
-  if (req.method === "GET" && url.pathname === "/health") {
+  if (method === "GET" && url.pathname === "/health") {
     const g = d.writes?.guard.snapshot;
     const a = d.registry.current;
     return send(res, 200, {
@@ -96,16 +98,16 @@ async function handle(req: IncomingMessage, res: ServerResponse, d: Deps): Promi
     });
   }
 
-  if (req.method === "GET" && url.pathname === "/v1/prices") {
+  if (method === "GET" && url.pathname === "/v1/prices") {
     return send(res, 200, { items: d.store.prices(limit, url.searchParams.get("contractId") ?? undefined) });
   }
 
-  if (req.method === "GET" && url.pathname === "/v1/prices/latest") {
+  if (method === "GET" && url.pathname === "/v1/prices/latest") {
     const [item] = d.store.prices(1);
     return item ? send(res, 200, item) : send(res, 404, { error: "no_prices_indexed_yet" });
   }
 
-  if (req.method === "GET" && url.pathname === "/v1/lineage") {
+  if (method === "GET" && url.pathname === "/v1/lineage") {
     const counts = d.store.eventCounts();
     return send(res, 200, {
       contract: d.contract,
@@ -116,13 +118,13 @@ async function handle(req: IncomingMessage, res: ServerResponse, d: Deps): Promi
     });
   }
 
-  if (req.method === "GET" && url.pathname === "/v1/jobs") {
+  if (method === "GET" && url.pathname === "/v1/jobs") {
     return send(res, 200, { items: d.store.recentJobs(limit).map(({ tx_xdr: _omit, ...job }) => job) });
   }
 
   // Manual/agent submission. Idempotency-Key semantics: same key + same body → same job;
   // same key + different body → 409. Rounds go through the scheduler's checks (Relayer.propose).
-  if (req.method === "POST" && url.pathname === "/v1/rounds") {
+  if (method === "POST" && url.pathname === "/v1/rounds") {
     if (!d.writes) {
       return send(res, 503, { error: "read_only_mode", message: "This instance runs with JUAZEIRO_READ_ONLY=1 and does not submit rounds." });
     }
@@ -155,7 +157,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, d: Deps): Promi
   }
 
   const isApi = url.pathname === "/health" || url.pathname.startsWith("/v1/");
-  if (req.method === "GET" && d.webDir && !isApi) return serveStatic(res, d.webDir, url.pathname);
+  if (method === "GET" && d.webDir && !isApi) return serveStatic(res, d.webDir, url.pathname);
 
   send(res, 404, { error: "not_found" });
 }
