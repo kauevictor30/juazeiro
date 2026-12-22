@@ -34,6 +34,20 @@ application. Juazeiro is that application layer, built for a backend that must s
 <p align="center"><img src="docs/assets/demo/dashboard.png" width="900" alt="Juazeiro dashboard: Upgrade Guard, latest XLM/USD price and price history from the testnet contract"></p>
 <p align="center"><sub>The dashboard on testnet, served read-only from the API port. The prices come from demo rounds with the mock feed.</sub></p>
 
+## 🎯 Who it's for
+
+Public oracles such as Reflector already publish the XLM/USD price. Use one of them if that is all you need.
+Juazeiro is for when you run **your own writer** next to a Soroban contract:
+
+- **Custom feeds** that public oracles don't carry: a local asset, a BRL rate, a protocol's internal price.
+  You serve them over SEP-40, so other contracts read them the way they read any oracle.
+- **Keepers and relayers** (liquidation bots, reward distributors): the Upgrade Guard and the idempotent rounds
+  apply to any service that signs transactions for a contract that gets upgraded.
+- **Caatinga projects**: a reference for running a long-lived service on top of `caatinga.artifacts.json`.
+
+XLM/USD is the worked example. The part you take with you is a writer that keeps writing through `upgrade` and
+redeploys, and never sends a round twice.
+
 ## 🧩 Components
 
 ```mermaid
