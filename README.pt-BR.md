@@ -34,6 +34,21 @@ sobreviver a `ctg upgrade` e `ctg deploy --upgrade` sem reiniciar.
 <p align="center"><img src="docs/assets/demo/dashboard.png" width="900" alt="Dashboard do Juazeiro: Upgrade Guard, último preço XLM/USD e histórico de preços do contrato na testnet"></p>
 <p align="center"><sub>O dashboard na testnet, servido em modo read-only pela porta da API. Os preços vêm de rodadas de demonstração com o feed mock.</sub></p>
 
+## 🎯 Para quem é
+
+Oráculos públicos como o Reflector já publicam o preço XLM/USD. Use um deles se é só disso que você precisa.
+O Juazeiro é para quando você roda **o seu próprio escritor** ao lado de um contrato Soroban:
+
+- **Feeds próprios** que os oráculos públicos não têm: um ativo local, uma taxa em BRL, o preço interno de um
+  protocolo. Você os serve via SEP-40, e outros contratos leem como leriam qualquer oráculo.
+- **Keepers e relayers** (bots de liquidação, distribuidores de recompensa): o Upgrade Guard e as rodadas
+  idempotentes valem para qualquer serviço que assina transações para um contrato que recebe upgrade.
+- **Projetos com Caatinga**: uma referência de como rodar um serviço de longa duração em cima do
+  `caatinga.artifacts.json`.
+
+O XLM/USD é o exemplo. O que você leva é um escritor que continua escrevendo durante `upgrade` e redeploys, e
+nunca envia a mesma rodada duas vezes.
+
 ## 🧩 Componentes
 
 ```mermaid
